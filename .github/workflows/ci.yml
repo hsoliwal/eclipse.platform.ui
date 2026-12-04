@@ -24,7 +24,7 @@ concurrency:
 jobs:
   build:
     if: github.event_name != 'pull_request' || github.base_ref == 'master'
-    uses: eclipse-platform/eclipse.platform.releng.aggregator/.github/workflows/mavenBuild.yml@master
+    uses: hsoliwal/eclipse.platform.releng.aggregator/.github/workflows/mavenBuild.yml@1a94ba0d0d5084c842416c416338bb89ac7e456c
   m3-viewers:
     if: github.event_name == 'pull_request' && (github.base_ref == 'm3/jface-viewport-20261019' || github.base_ref == 'm3/viewer-fixes-20261021' || github.base_ref == 'm3/jface-superset-20261023')
     runs-on: ubuntu-latest
