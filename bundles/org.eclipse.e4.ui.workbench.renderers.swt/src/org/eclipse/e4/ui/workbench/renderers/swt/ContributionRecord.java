@@ -22,7 +22,9 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import org.eclipse.core.expressions.EvaluationResult;
 import org.eclipse.core.expressions.Expression;
+import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.expressions.ExpressionInfo;
 import org.eclipse.core.expressions.OrExpression;
 import org.eclipse.e4.core.commands.ExpressionContext;
@@ -89,7 +91,16 @@ public class ContributionRecord {
 	}
 
 	public void updateVisibility(IEclipseContext context) {
-		ExpressionContext exprContext = new ExpressionContext(context);
+		updateVisibility(context, true);
+	}
+
+	/**
+	 * Updates the visibility of the contributed elements. Without plug-in
+	 * activation, an expression whose property tester is not loaded yet counts as
+	 * visible.
+	 */
+	void updateVisibility(IEclipseContext context, boolean allowPluginActivation) {
+		ExpressionContext exprContext = createExpressionContext(context, allowPluginActivation);
 		updateIsVisible(exprContext);
 		HashSet<ContributionRecord> recentlyUpdated = new HashSet<>();
 		recentlyUpdated.add(this);
@@ -119,6 +130,18 @@ public class ContributionRecord {
 		}
 	}
 
+	static ExpressionContext createExpressionContext(IEclipseContext context, boolean allowPluginActivation) {
+		if (allowPluginActivation) {
+			return new ExpressionContext(context);
+		}
+		return new ExpressionContext(context) {
+			@Override
+			public boolean getAllowPluginActivation() {
+				return false;
+			}
+		};
+	}
+
 	public void collectInfo(ExpressionInfo info) {
 		ContributionsAnalyzer.collectInfo(info,
 				menuContribution.getVisibleWhen());
@@ -128,6 +151,23 @@ public class ContributionRecord {
 		for (MMenuElement item : sharedElements) {
 			ContributionsAnalyzer.collectInfo(info, item.getVisibleWhen());
 		}
+	}
+
+	/** Whether the visibility of the element or its contribution waits for a property tester that is not loaded. */
+	static boolean isUndecided(MMenuElement element, ContributionRecord record, ExpressionContext exprContext) {
+		return isUndecided(element.getVisibleWhen(), exprContext)
+				|| record != null && isUndecided(record.getMenuContribution().getVisibleWhen(), exprContext);
+	}
+
+	private static boolean isUndecided(MExpression visibleWhen, ExpressionContext exprContext) {
+		if (visibleWhen instanceof MCoreExpression core && core.getCoreExpression() instanceof Expression expression) {
+			try {
+				return expression.evaluate(exprContext) == EvaluationResult.NOT_LOADED;
+			} catch (CoreException | RuntimeException e) {
+				// decided by the regular evaluation
+			}
+		}
+		return false;
 	}
 
 	public void updateIsVisible(ExpressionContext exprContext) {

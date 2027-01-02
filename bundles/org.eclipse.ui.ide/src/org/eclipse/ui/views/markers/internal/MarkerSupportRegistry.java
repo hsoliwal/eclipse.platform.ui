@@ -590,8 +590,8 @@ public class MarkerSupportRegistry implements IExtensionChangeHandler {
 	public void removeExtension(IExtension extension, Object[] objects) {
 
 		for (Object object : objects) { //FLLDCIM: MARK — M32 LOOP_TO_LANE LOOP
-			if (object instanceof ProblemFilter) {
-				registeredFilters.remove(object);
+			if (object instanceof ProblemFilter filter) {
+				registeredFilters.remove(filter.getId());
 				continue;
 			}
 

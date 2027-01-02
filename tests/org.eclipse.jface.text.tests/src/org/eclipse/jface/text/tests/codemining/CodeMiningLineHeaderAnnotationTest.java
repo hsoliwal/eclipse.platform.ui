@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.AfterEach;
@@ -47,12 +48,9 @@ import org.eclipse.jface.internal.text.codemining.CodeMiningLineHeaderAnnotation
 
 import org.eclipse.jface.text.BadLocationException;
 import org.eclipse.jface.text.Document;
-import org.eclipse.jface.text.IDocument;
 import org.eclipse.jface.text.ITextViewer;
 import org.eclipse.jface.text.Position;
 import org.eclipse.jface.text.codemining.ICodeMining;
-import org.eclipse.jface.text.codemining.ICodeMiningProvider;
-import org.eclipse.jface.text.codemining.IPlaceholderCodeMining;
 import org.eclipse.jface.text.codemining.LineHeaderCodeMining;
 import org.eclipse.jface.text.source.AnnotationModel;
 import org.eclipse.jface.text.source.AnnotationPainter;
@@ -297,7 +295,7 @@ public class CodeMiningLineHeaderAnnotationTest {
 
 		String placeholder= "Placeholder";
 
-		ICodeMining mining= new ResolvablePlaceholderMining(0, document, null, placeholder) {
+		ICodeMining mining= new PlaceholderLineHeaderCodeMining(0, document, null, placeholder) {
 
 			@Override
 			public Point draw(GC gc, StyledText textWidget, Color color, int x, int y) {
@@ -343,7 +341,7 @@ public class CodeMiningLineHeaderAnnotationTest {
 
 		String placeholder= "Placeholder";
 
-		ICodeMining mining= new ResolvablePlaceholderMining(0, document, null, placeholder) {
+		ICodeMining mining= new PlaceholderLineHeaderCodeMining(0, document, null, placeholder) {
 			@Override
 			protected CompletableFuture<Void> doResolve(ITextViewer viewer, IProgressMonitor monitor) {
 				resolveRequested.set(true);
@@ -371,6 +369,49 @@ public class CodeMiningLineHeaderAnnotationTest {
 	}
 
 	@Test
+	public void testFailedPlaceholderResolveRequestsRedraw() throws Exception {
+		AtomicInteger redrawCount= new AtomicInteger();
+		CompletableFuture<Void> resolveFuture= new CompletableFuture<>();
+
+		CodeMiningLineHeaderAnnotation annotation= new CodeMiningLineHeaderAnnotation(new Position(0, 0), fViewer) {
+			@Override
+			public void redraw() {
+				redrawCount.incrementAndGet();
+				super.redraw();
+			}
+		};
+		StyledText widget= fViewer.getTextWidget();
+
+		ICodeMining mining= new PlaceholderLineHeaderCodeMining(0, document, null, "Placeholder") {
+			@Override
+			protected CompletableFuture<Void> doResolve(ITextViewer viewer, IProgressMonitor monitor) {
+				return resolveFuture;
+			}
+		};
+
+		annotation.update(List.of(mining), new NullProgressMonitor());
+
+		GC gc= new GC(widget);
+		try {
+			annotation.draw(gc, widget, 0, 0, null, 0, 0);
+		} finally {
+			gc.dispose();
+		}
+		assertEquals(1, redrawCount.get());
+		assertTrue(annotation.getHeight() > 0, "placeholder must reserve space while resolving");
+
+		resolveFuture.completeExceptionally(new IllegalStateException("resolve failed"));
+
+		assertTrue(new DisplayHelper() {
+			@Override
+			protected boolean condition() {
+				return redrawCount.get() > 1;
+			}
+		}.waitForCondition(widget.getDisplay(), 2000), "failed resolve must trigger a redraw");
+		assertEquals(0, annotation.getHeight(), "placeholder must release its space after a failed resolve");
+	}
+
+	@Test
 	public void testUnresolvedPlaceholderShowsLastResolved() throws Exception {
 		AtomicReference<ICodeMining> drawnMining= new AtomicReference<>();
 
@@ -387,7 +428,7 @@ public class CodeMiningLineHeaderAnnotationTest {
 			}
 		};
 
-		ICodeMining unresolvedPlaceholder= new ResolvablePlaceholderMining(0, document, null, "Placeholder") {
+		ICodeMining unresolvedPlaceholder= new PlaceholderLineHeaderCodeMining(0, document, null, "Placeholder") {
 			@Override
 			public Point draw(GC gc, StyledText textWidget, Color color, int x, int y) {
 				drawnMining.compareAndSet(null, this);
@@ -412,7 +453,12 @@ public class CodeMiningLineHeaderAnnotationTest {
 	}
 
 	private LineHeaderCodeMining unresolvedPlaceholder(String label) throws BadLocationException {
-		return new UnresolvedPlaceholderMining(0, document, null, label);
+		return new PlaceholderLineHeaderCodeMining(0, document, null, label) {
+			@Override
+			public boolean isResolved() {
+				return false;
+			}
+		};
 	}
 
 	private LineHeaderCodeMining codeMining(String label) throws BadLocationException {
@@ -430,43 +476,6 @@ public class CodeMiningLineHeaderAnnotationTest {
 			return null;
 		}
 		return new Font(textWidget.getDisplay(), "Consolas", height, SWT.NORMAL); //$NON-NLS-1$
-	}
-
-	private static class UnresolvedPlaceholderMining extends LineHeaderCodeMining implements IPlaceholderCodeMining {
-
-		private final String placeholderLabel;
-
-		public UnresolvedPlaceholderMining(int beforeLineNumber, IDocument document, ICodeMiningProvider provider, String label) throws BadLocationException {
-			super(beforeLineNumber, document, provider);
-			this.placeholderLabel= label;
-		}
-
-		@Override
-		public boolean isResolved() {
-			return false;
-		}
-
-		@Override
-		public String getPlaceholderLabel() {
-			return placeholderLabel;
-		}
-
-	}
-
-	private static class ResolvablePlaceholderMining extends LineHeaderCodeMining implements IPlaceholderCodeMining {
-
-		private final String placeholderLabel;
-
-		public ResolvablePlaceholderMining(int beforeLineNumber, IDocument document, ICodeMiningProvider provider, String placeholder) throws BadLocationException {
-			super(beforeLineNumber, document, provider);
-			this.placeholderLabel= placeholder;
-		}
-
-		@Override
-		public String getPlaceholderLabel() {
-			return placeholderLabel;
-		}
-
 	}
 
 }

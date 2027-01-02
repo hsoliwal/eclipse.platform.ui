@@ -14,9 +14,10 @@
 package org.eclipse.ui.tests.api;
 
 import static org.eclipse.ui.tests.harness.util.UITestUtil.openTestWindow;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.function.Predicate;
 
@@ -35,15 +36,16 @@ import org.eclipse.ui.SelectionListenerFactory;
 import org.eclipse.ui.SelectionListenerFactory.ISelectionModel;
 import org.eclipse.ui.SelectionListenerFactory.Predicates;
 import org.eclipse.ui.tests.SelectionProviderView;
-import org.eclipse.ui.tests.harness.util.CloseTestWindowsRule;
-import org.junit.Before;
-import org.junit.Ignore;
-import org.junit.Rule;
-import org.junit.Test;
+import org.eclipse.ui.tests.harness.util.CloseTestWindowsExtension;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 /**
  * Tests the ISelectionService class.
  */
+@ExtendWith(CloseTestWindowsExtension.class)
 public class SelectionListenerFactoryTest implements ISelectionListener {
 	private static final String KNOCK_KNOCK = "KnockKnock";
 
@@ -54,10 +56,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 	private boolean fEventReceived;
 
 	private int fCounter;
-	@Rule
-	public final CloseTestWindowsRule closeTestWindows = new CloseTestWindowsRule();
-
-	@Before
+	@BeforeEach
 	public void doSetUp() throws Exception {
 		fWindow = openTestWindow();
 		fPage = fWindow.getActivePage();
@@ -81,7 +80,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection());
-		assertFalse("Empty selection not ignored", fEventReceived);
+		assertFalse(fEventReceived, "Empty selection not ignored");
 	}
 
 	/**
@@ -94,7 +93,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertTrue("Filled selection not delivered", fEventReceived);
+		assertTrue(fEventReceived, "Filled selection not delivered");
 	}
 
 	/**
@@ -108,7 +107,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		view.setSelection(new StructuredSelection(KNOCK_KNOCK));
 		clearEventState();
 		view.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertFalse("Same selection was offered twice, same part.", fEventReceived);
+		assertFalse(fEventReceived, "Same selection was offered twice, same part.");
 	}
 
 	/**
@@ -124,7 +123,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		view.setSelection(new StructuredSelection(KNOCK_KNOCK));
 		clearEventState();
 		view2.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertTrue("Same selection but different part was not offered.", fEventReceived);
+		assertTrue(fEventReceived, "Same selection but different part was not offered.");
 	}
 
 	/**
@@ -142,7 +141,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		purgeQueue();
 		clearEventState();
 		view2.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertFalse("Same selection was offered twice from other part", fEventReceived);
+		assertFalse(fEventReceived, "Same selection was offered twice from other part");
 	}
 
 	/**
@@ -157,7 +156,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		view.setSelection(new StructuredSelection(KNOCK_KNOCK));
 		clearEventState();
 		view.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertFalse("Same selection was offered twice", fEventReceived);
+		assertFalse(fEventReceived, "Same selection was offered twice");
 	}
 
 	/**
@@ -171,7 +170,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertTrue("Selection not received from visible part", fEventReceived);
+		assertTrue(fEventReceived, "Selection not received from visible part");
 	}
 
 	/**
@@ -187,7 +186,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertFalse("Selection offered from hidden part", fEventReceived);
+		assertFalse(fEventReceived, "Selection offered from hidden part");
 	}
 
 	/**
@@ -202,7 +201,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertFalse("Selection offered from hidden part", fEventReceived);
+		assertFalse(fEventReceived, "Selection offered from hidden part");
 	}
 
 	/**
@@ -215,7 +214,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertTrue("Selection not received from visible part", fEventReceived);
+		assertTrue(fEventReceived, "Selection not received from visible part");
 	}
 
 	/**
@@ -228,7 +227,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertFalse("Selection offered from own part", fEventReceived);
+		assertFalse(fEventReceived, "Selection offered from own part");
 	}
 
 	/**
@@ -242,7 +241,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view2.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertTrue("Selection offered from other part but not received", fEventReceived);
+		assertTrue(fEventReceived, "Selection offered from other part but not received");
 	}
 
 	/**
@@ -256,7 +255,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		clearEventState();
 		purgeQueue();
 		view.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertTrue("Selection not offered", fEventReceived);
+		assertTrue(fEventReceived, "Selection not offered");
 	}
 
 	/**
@@ -272,7 +271,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		purgeQueue();
 		clearEventState();
 		view2.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertFalse("Selection offered but should not", fEventReceived);
+		assertFalse(fEventReceived, "Selection offered but should not");
 	}
 
 	/**
@@ -289,7 +288,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		view2.setSelection(new StructuredSelection(KNOCK_KNOCK));
 		clearEventState();
 		fPage.showView(SelectionProviderView.ID);
-		assertTrue("Selection not offered but should", fEventReceived);
+		assertTrue(fEventReceived, "Selection not offered but should");
 	}
 
 	/**
@@ -305,7 +304,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.setPartState(fPage.getReference(view), IWorkbenchPage.STATE_MINIMIZED);
 		clearEventState();
 		view2.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertFalse("Selection offered even when we were not visible", fEventReceived);
+		assertFalse(fEventReceived, "Selection offered even when we were not visible");
 	}
 
 	/**
@@ -320,7 +319,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertFalse("Selection offered from the same part", fEventReceived);
+		assertFalse(fEventReceived, "Selection offered from the same part");
 	}
 
 	/**
@@ -336,7 +335,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		view2.setSelection(new StructuredSelection(KNOCK_KNOCK));
 		clearEventState();
 		view2.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertFalse("Selection offered twice", fEventReceived);
+		assertFalse(fEventReceived, "Selection offered twice");
 	}
 
 	/**
@@ -350,7 +349,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(new Object[] { view }));
-		assertFalse("Selection offered", fEventReceived);
+		assertFalse(fEventReceived, "Selection offered");
 	}
 
 	/**
@@ -364,7 +363,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(new Object[] { view, view }));
-		assertTrue("Selection not offered", fEventReceived);
+		assertTrue(fEventReceived, "Selection not offered");
 	}
 
 	/**
@@ -379,7 +378,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(new Object[] { view, view, view }));
-		assertTrue("Selection not offered", fEventReceived);
+		assertTrue(fEventReceived, "Selection not offered");
 	}
 
 	/**
@@ -393,7 +392,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(() -> true);
-		assertFalse("Selection offered but should not", fEventReceived);
+		assertFalse(fEventReceived, "Selection offered but should not");
 	}
 
 	/**
@@ -407,7 +406,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(new Object[] { view, view, view }));
-		assertFalse("Selection offered but wrong selection size", fEventReceived);
+		assertFalse(fEventReceived, "Selection offered but wrong selection size");
 	}
 
 	/**
@@ -421,7 +420,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(new Object[] { view, view, view }));
-		assertTrue("Selection not offered", fEventReceived);
+		assertTrue(fEventReceived, "Selection not offered");
 	}
 
 	/**
@@ -454,7 +453,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(new Sparrow()));
-		assertTrue("Selection not offered", fEventReceived);
+		assertTrue(fEventReceived, "Selection not offered");
 	}
 
 	/**
@@ -468,7 +467,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertFalse("Selection offered but should not", fEventReceived);
+		assertFalse(fEventReceived, "Selection offered but should not");
 	}
 
 	/**
@@ -482,7 +481,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(view));
-		assertTrue("Selection offered but should not", fEventReceived);
+		assertTrue(fEventReceived, "Selection offered but should not");
 	}
 
 	/**
@@ -515,7 +514,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(new Bird()));
-		assertFalse("Selection offered", fEventReceived);
+		assertFalse(fEventReceived, "Selection offered");
 	}
 
 	/**
@@ -529,7 +528,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(() -> true);
-		assertFalse("Selection offered but should not", fEventReceived);
+		assertFalse(fEventReceived, "Selection offered but should not");
 	}
 
 	/**
@@ -542,7 +541,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertFalse("Selection offered but should not", fEventReceived);
+		assertFalse(fEventReceived, "Selection offered but should not");
 	}
 
 	/**
@@ -556,7 +555,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertTrue("Selection should be offered", fEventReceived);
+		assertTrue(fEventReceived, "Selection should be offered");
 	}
 
 	/**
@@ -571,7 +570,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertTrue("Selection should be offered", fEventReceived);
+		assertTrue(fEventReceived, "Selection should be offered");
 	}
 
 	/**
@@ -585,7 +584,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertTrue("Selection should not be offered", fEventReceived);
+		assertTrue(fEventReceived, "Selection should not be offered");
 	}
 
 	/**
@@ -602,7 +601,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 	 * visible.
 	 */
 	@Test
-	@Ignore
+	@Disabled
 	public void testNullListener() throws Throwable {
 		INullSelectionListener nullSelectionListener = (unused, unused2) -> fEventReceived = true;
 		SelectionProviderView view = (SelectionProviderView) fPage.showView(SelectionProviderView.ID);
@@ -614,7 +613,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 //		view2.setNullSelection();
 		clearEventState();
 		fPage.showView(SelectionProviderView.ID);
-		assertTrue("Selection not offered", fEventReceived);
+		assertTrue(fEventReceived, "Selection not offered");
 	}
 
 	/**
@@ -636,7 +635,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		view.setSelection(new StructuredSelection());
 		clearEventState();
 		view.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertTrue("Selection should be offered", fEventReceived);
+		assertTrue(fEventReceived, "Selection should be offered");
 	}
 
 	/**
@@ -652,7 +651,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertFalse("Selection should not be offered", fEventReceived);
+		assertFalse(fEventReceived, "Selection should not be offered");
 	}
 
 	private Predicate<ISelectionModel> getCountingPredicate(boolean bool) {
@@ -676,7 +675,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertTrue("Selection should not be offered", fEventReceived);
+		assertTrue(fEventReceived, "Selection should not be offered");
 	}
 
 	/**
@@ -692,7 +691,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertTrue("Counter must be three but is " + fCounter, fCounter == 3);
+		assertEquals(3, fCounter, "Counter must be three but is " + fCounter);
 	}
 
 	/**
@@ -708,7 +707,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertTrue("Counter must be two but is " + fCounter, fCounter == 2);
+		assertEquals(2, fCounter, "Counter must be two but is " + fCounter);
 	}
 
 	/**
@@ -722,7 +721,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertFalse("Selection should not be offered", fEventReceived);
+		assertFalse(fEventReceived, "Selection should not be offered");
 	}
 
 	/**
@@ -736,7 +735,7 @@ public class SelectionListenerFactoryTest implements ISelectionListener {
 		fPage.addSelectionListener(listener);
 		clearEventState();
 		view.setSelection(new StructuredSelection(KNOCK_KNOCK));
-		assertTrue("Selection should be offered", fEventReceived);
+		assertTrue(fEventReceived, "Selection should be offered");
 	}
 
 	/**

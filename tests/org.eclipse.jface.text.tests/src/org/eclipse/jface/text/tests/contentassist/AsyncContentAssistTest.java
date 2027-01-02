@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2019, 2021 Red Hat Inc. and others.
+ * Copyright (c) 2019, 2026 Red Hat Inc. and others.
  *
  * This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License 2.0
@@ -15,6 +15,7 @@
 package org.eclipse.jface.text.tests.contentassist;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -42,9 +43,13 @@ import org.eclipse.core.runtime.ILogListener;
 import org.eclipse.core.runtime.IStatus;
 import org.eclipse.core.runtime.Platform;
 
+import org.eclipse.jface.text.DefaultInformationControl;
 import org.eclipse.jface.text.Document;
 import org.eclipse.jface.text.IDocument;
+import org.eclipse.jface.text.ITextViewer;
+import org.eclipse.jface.text.contentassist.CompletionProposal;
 import org.eclipse.jface.text.contentassist.ContentAssistant;
+import org.eclipse.jface.text.contentassist.ICompletionProposal;
 import org.eclipse.jface.text.source.SourceViewer;
 
 import org.eclipse.ui.tests.harness.util.DisplayHelper;
@@ -151,6 +156,8 @@ public class AsyncContentAssistTest {
 		Display display= shell.getDisplay();
 		DisplayHelper.runEventLoop(display, 0);
 		Control control= viewer.getTextWidget();
+		// Auto activation needs an active shell for the focus check on macOS.
+		shell.forceActive();
 		control.forceFocus();
 		DisplayHelper.runEventLoop(display, 0);
 		final Collection<Shell> beforeShells= AbstractContentAssistTest.getCurrentShells();
@@ -226,6 +233,106 @@ public class AsyncContentAssistTest {
 		typeAndAssertNotInserted(contentAssistant, 'b');
 	}
 
+	/**
+	 * Regression test for https://github.com/eclipse-platform/eclipse.platform.ui/issues/3582: the
+	 * popup closer must not accumulate display filters when the proposal popup is recreated while
+	 * typing.
+	 * <p>
+	 * The popup closer's mouse move and activation filters ask the current additional info control
+	 * whether it contains the event's widget. The test sends one such event of each kind and
+	 * expects exactly one call for it; more calls mean that the filter is registered several times
+	 * on the display. It checks this once for the initial proposal popup and once more after typing
+	 * has recreated the popup several times.
+	 * <p>
+	 * The activation event hides the additional info. The filters consult the additional info
+	 * control from its creation until its disposal, so the test waits for the control to exist
+	 * rather than to be visible.
+	 */
+	@Test
+	public void testPopupCloserFiltersDoNotAccumulate() throws Exception {
+		Document document= new Document("b");
+		ContentAssistant contentAssistant= new ContentAssistant(true);
+		contentAssistant.addContentAssistProcessor(new ImmediateContentAssistProcessor() {
+			@Override
+			public ICompletionProposal[] computeCompletionProposals(ITextViewer textViewer, int offset) {
+				return new ICompletionProposal[] { new CompletionProposal("bar", offset, 0, 3, null, "bar", null, "additional info") };
+			}
+		}, IDocument.DEFAULT_CONTENT_TYPE);
+		TrackingInformationControl[] informationControl= new TrackingInformationControl[1];
+		contentAssistant.setInformationControlCreator(parent -> {
+			informationControl[0]= new TrackingInformationControl(parent);
+			return informationControl[0];
+		});
+		SourceViewer viewer= installAndOpen(contentAssistant, document);
+		Display display= shell.getDisplay();
+		final Collection<Shell> beforeShells= AbstractContentAssistTest.getCurrentShells();
+		contentAssistant.showPossibleCompletions();
+		assertProposalShown(beforeShells, "bar");
+		assertPopupCloserFiltersRegisteredOnce(viewer.getTextWidget(), informationControl);
+
+		// Simulate typing while the popup is open; each change recomputes the proposals and recreates the popup
+		for (char c : "abc".toCharArray()) {
+			Shell proposalShell= findProposalShell(display);
+			assertNotNull(proposalShell, "Proposal popup not found before typing '" + c + "'");
+			document.replace(document.getLength(), 0, String.valueOf(c));
+			viewer.setSelectedRange(document.getLength(), 0);
+			// Make sure the bug scenario is exercised: typing must recreate the popup, which reinstalls the popup closer
+			assertTrue(DisplayHelper.waitForCondition(display, 4000, () -> proposalShell.isDisposed() && findProposalShell(display) != null),
+					"Proposal popup was not recreated after typing '" + c + "'");
+		}
+		assertPopupCloserFiltersRegisteredOnce(viewer.getTextWidget(), informationControl);
+	}
+
+	private Shell findProposalShell(Display display) {
+		return Arrays.stream(display.getShells())
+				.filter(s -> s != shell && s.isVisible() && findCompletionSelectionControl(s) != null)
+				.findFirst()
+				.orElse(null);
+	}
+
+	private void assertPopupCloserFiltersRegisteredOnce(Control textWidget, TrackingInformationControl[] informationControl) {
+		assertTrue(DisplayHelper.waitForCondition(shell.getDisplay(), 4000, () -> informationControl[0] != null && !informationControl[0].getShell().isDisposed()),
+				"Additional info control not created");
+		TrackingInformationControl control= informationControl[0];
+		assertEquals(1, control.countContainsControlCalls(textWidget, () -> textWidget.notifyListeners(SWT.MouseMove, null)),
+				"Mouse move filter of the popup closer not registered exactly once");
+
+		// Activating another shell should hide the additional info control, but not dispose it
+		assertEquals(1, control.countContainsControlCalls(shell, () -> shell.notifyListeners(SWT.Activate, null)),
+				"Activation filter of the popup closer not registered exactly once");
+		assertFalse(control.isVisible(), "Additional info not hidden when another shell got activated");
+		assertFalse(control.getShell().isDisposed(), "Additional info control got disposed when another shell got activated");
+	}
+
+	private static class TrackingInformationControl extends DefaultInformationControl {
+		private Control countedControl;
+
+		private int containsControlCalls;
+
+		TrackingInformationControl(Shell parent) {
+			super(parent);
+		}
+
+		int countContainsControlCalls(Control control, Runnable action) {
+			countedControl= control;
+			containsControlCalls= 0;
+			try {
+				action.run();
+				return containsControlCalls;
+			} finally {
+				countedControl= null;
+			}
+		}
+
+		@Override
+		public boolean containsControl(Control control) {
+			if (control == countedControl) {
+				containsControlCalls++;
+			}
+			return super.containsControl(control);
+		}
+	}
+
 	private static ContentAssistant createAutoInsertingContentAssistant(BarContentAssistProcessor processor) {
 		ContentAssistant contentAssistant= new ContentAssistant(true);
 		contentAssistant.addContentAssistProcessor(processor, IDocument.DEFAULT_CONTENT_TYPE);
@@ -243,6 +350,8 @@ public class AsyncContentAssistTest {
 		shell.open();
 		Display display= shell.getDisplay();
 		DisplayHelper.runEventLoop(display, 0);
+		// Auto activation needs an active shell for the focus check on macOS.
+		shell.forceActive();
 		viewer.getTextWidget().forceFocus();
 		DisplayHelper.runEventLoop(display, 0);
 		return viewer;

@@ -14,8 +14,9 @@
 
 package org.eclipse.ui.tests.commands;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.eclipse.core.commands.Command;
 import org.eclipse.core.commands.Parameterization;
@@ -30,8 +31,8 @@ import org.eclipse.ui.handlers.IHandlerService;
 import org.eclipse.ui.handlers.RadioState;
 import org.eclipse.ui.menus.UIElement;
 import org.eclipse.ui.services.IServiceLocator;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 public class RadioStateTest {
 
@@ -40,7 +41,7 @@ public class RadioStateTest {
 	private ICommandService commandService;
 	private IHandlerService handlerService;
 
-	@Before
+	@BeforeEach
 	public void doSetUp() throws Exception {
 		commandService = fWorkbench
 				.getService(ICommandService.class);
@@ -202,7 +203,7 @@ public class RadioStateTest {
 	private void assertState(Command command, String expectedValue) {
 		State state = command.getState(RadioState.STATE_ID);
 		Object value = state.getValue();
-		assertTrue(value instanceof String);
+		assertInstanceOf(String.class, value);
 		assertEquals(expectedValue, value);
 	}
 

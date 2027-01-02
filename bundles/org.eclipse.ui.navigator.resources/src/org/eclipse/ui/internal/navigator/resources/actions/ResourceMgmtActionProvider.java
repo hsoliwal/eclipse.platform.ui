@@ -26,6 +26,7 @@ import org.eclipse.core.resources.IResource;
 import org.eclipse.core.resources.IncrementalProjectBuilder;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.resources.WorkspaceJob;
+import org.eclipse.core.resources.mapping.ResourceMapping;
 import org.eclipse.core.runtime.Adapters;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IAdaptable;
@@ -150,9 +151,9 @@ public class ResourceMgmtActionProvider extends CommonActionProvider {
 		// a non-project selection.
 		// Put another way: the 'refresh' item is NOT shown if ALL selections are closed
 		// projects.
-		// RefreshAction rejects elements that are neither resources nor working sets
+		// RefreshAction rejects elements that map to no resources
 		if ((hasOpenProjects || selectionContainsNonProject)
-				&& selection.stream().allMatch(ResourceMgmtActionProvider::isResourceOrWorkingSet)) {
+				&& selection.stream().allMatch(ResourceMgmtActionProvider::isRefreshable)) {
 			refreshAction.selectionChanged(selection);
 			menu.appendToGroup(ICommonMenuConstants.GROUP_BUILD, refreshAction);
 			menu.appendToGroup(ICommonMenuConstants.GROUP_BUILD, new Separator());
@@ -171,6 +172,10 @@ public class ResourceMgmtActionProvider extends CommonActionProvider {
 
 	private static boolean isResourceOrWorkingSet(Object element) {
 		return element instanceof IWorkingSet || Adapters.adapt(element, IResource.class) != null;
+	}
+
+	private static boolean isRefreshable(Object element) {
+		return isResourceOrWorkingSet(element) || Adapters.adapt(element, ResourceMapping.class) != null;
 	}
 
 	private static List<IProject> selectionToProjects(IStructuredSelection selection) {

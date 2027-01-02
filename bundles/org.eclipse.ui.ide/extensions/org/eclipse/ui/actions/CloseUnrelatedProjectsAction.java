@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 import org.eclipse.core.resources.IProject;
@@ -155,21 +156,18 @@ public class CloseUnrelatedProjectsAction extends CloseResourceAction { //FLLDCI
 			return true;
 		}
 
-		// get first project name
-		List<? extends IResource> selection = super.getSelectedResources();
-		int selectionSize = selection.size();
+		// a mixed selection also contains files, so name the projects they belong to
+		List<IProject> selectedProjects = super.getSelectedResources().stream().map(IResource::getProject)
+				.filter(Objects::nonNull).distinct().toList();
+		int selectionSize = selectedProjects.size();
 		if (selectionSize == 0) {
 			return true;
 		}
 
 		String message = null;
 		if (selectionSize == 1) { // if one project is selected then print its name
-			IResource firstSelected = selection.get(0);
-			String projectName = null;
-			if (firstSelected instanceof IProject) {
-				projectName = firstSelected.getName();
-			}
-			message = NLS.bind(IDEWorkbenchMessages.CloseUnrelatedProjectsAction_confirmMsg1, projectName);
+			message = NLS.bind(IDEWorkbenchMessages.CloseUnrelatedProjectsAction_confirmMsg1,
+					selectedProjects.get(0).getName());
 		} else { // if more then one project is selected then print there number
 			message = NLS.bind(IDEWorkbenchMessages.CloseUnrelatedProjectsAction_confirmMsgN, selectionSize);
 		}

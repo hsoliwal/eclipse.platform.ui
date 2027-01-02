@@ -10,29 +10,19 @@
  *******************************************************************************/
 package org.eclipse.jface.text.tests.codemining;
 
-import java.util.function.Consumer;
-
-import org.eclipse.swt.events.MouseEvent;
-
 import org.eclipse.jface.text.BadLocationException;
 import org.eclipse.jface.text.IDocument;
-import org.eclipse.jface.text.Position;
 import org.eclipse.jface.text.codemining.ICodeMiningProvider;
-import org.eclipse.jface.text.codemining.IPlaceholderCodeMining;
 import org.eclipse.jface.text.codemining.LineHeaderCodeMining;
 
-public abstract class PlaceholderLineHeaderCodeMining extends LineHeaderCodeMining implements IPlaceholderCodeMining {
+/**
+ * {@link LineHeaderCodeMining} with a fixed placeholder label for tests.
+ */
+public class PlaceholderLineHeaderCodeMining extends LineHeaderCodeMining {
 
-	public PlaceholderLineHeaderCodeMining(int beforeLineNumber, IDocument document, ICodeMiningProvider provider, Consumer<MouseEvent> action) throws BadLocationException {
-		super(beforeLineNumber, document, provider, action);
-	}
-
-	public PlaceholderLineHeaderCodeMining(int beforeLineNumber, IDocument document, ICodeMiningProvider provider) throws BadLocationException {
+	public PlaceholderLineHeaderCodeMining(int beforeLineNumber, IDocument document, ICodeMiningProvider provider, String placeholderLabel) throws BadLocationException {
 		super(beforeLineNumber, document, provider);
-	}
-
-	public PlaceholderLineHeaderCodeMining(Position position, ICodeMiningProvider provider, Consumer<MouseEvent> action) throws BadLocationException {
-		super(position, provider, action);
+		setPlaceholderLabel(placeholderLabel);
 	}
 
 }

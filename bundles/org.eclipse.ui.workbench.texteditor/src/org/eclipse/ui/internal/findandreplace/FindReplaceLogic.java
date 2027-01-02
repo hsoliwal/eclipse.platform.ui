@@ -38,23 +38,16 @@ import org.eclipse.jface.text.IFindReplaceTargetExtension4;
 import org.eclipse.jface.text.IRegion;
 import org.eclipse.jface.text.Region;
 
-import org.eclipse.ui.IEditorPart;
-import org.eclipse.ui.IWorkbenchPage;
-import org.eclipse.ui.IWorkbenchWindow;
-import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.internal.findandreplace.status.FindAllStatus;
 import org.eclipse.ui.internal.findandreplace.status.FindStatus;
 import org.eclipse.ui.internal.findandreplace.status.IFindReplaceStatus;
 import org.eclipse.ui.internal.findandreplace.status.InvalidRegExStatus;
 import org.eclipse.ui.internal.findandreplace.status.NoStatus;
 import org.eclipse.ui.internal.findandreplace.status.ReplaceAllStatus;
-import org.eclipse.ui.internal.texteditor.NLSUtility;
 
-import org.eclipse.ui.texteditor.IEditorStatusLine;
 import org.eclipse.ui.texteditor.IFindReplaceTargetExtension2;
 
 public class FindReplaceLogic implements IFindReplaceLogic {
-	private IFindReplaceStatus status;
 	private IFindReplaceTarget target;
 	private Point incrementalBaseLocation;
 
@@ -109,13 +102,15 @@ public class FindReplaceLogic implements IFindReplaceLogic {
 	}
 
 	@Override
-	public void setFindString(String findString) {
+	public IFindReplaceStatus setFindStringAndSearchIncrementally(String findString) {
 		Map<SearchOptions, Boolean> oldAvailabilities = captureAvailabilities();
 		this.findString = Objects.requireNonNull(findString);
+		IFindReplaceStatus status = new NoStatus();
 		if (isAvailableAndActive(SearchOptions.INCREMENTAL)) {
-			performSearch(true);
+			status = performSearch(true);
 		}
 		notifyAvailabilityChangedIfNeeded(oldAvailabilities);
+		return status;
 	}
 
 	@Override
@@ -202,22 +197,6 @@ public class FindReplaceLogic implements IFindReplaceLogic {
 	}
 
 	@Override
-	public IFindReplaceStatus getStatus() {
-		if (status == null) {
-			return new NoStatus();
-		}
-		return status;
-	}
-
-	/**
-	 * Call before running an operation of FindReplaceLogic. Resets the internal
-	 * status.
-	 */
-	private void resetStatus() {
-		status = null;
-	}
-
-	@Override
 	public boolean isAvailable(SearchOptions searchOption) {
 		switch (searchOption) {
 		case REGEX:
@@ -297,89 +276,45 @@ public class FindReplaceLogic implements IFindReplaceLogic {
 		extensionTarget.setScope(null);
 	}
 
-	/**
-	 * Returns the status line manager of the active editor or <code>null</code> if
-	 * there is no such editor.
-	 *
-	 * @return the status line manager of the active editor
-	 */
-	private IEditorStatusLine getStatusLineManager() {
-		IWorkbenchWindow window = PlatformUI.getWorkbench().getActiveWorkbenchWindow();
-		if (window == null) {
-			return null;
-		}
-
-		IWorkbenchPage page = window.getActivePage();
-		if (page == null) {
-			return null;
-		}
-
-		IEditorPart editor = page.getActiveEditor();
-		if (editor == null) {
-			return null;
-		}
-
-		return editor.getAdapter(IEditorStatusLine.class);
-	}
-
 	@Override
-	public void performReplaceAll() {
-		resetStatus();
-
+	public IFindReplaceStatus performReplaceAll() {
 		if (findString != null && !findString.isEmpty()) {
 			try {
+				if (!prepareTargetForEditing()) {
+					return new FindStatus(FindStatus.StatusCode.READONLY);
+				}
 				int replaceCount = replaceAll();
 				if (replaceCount != 0) {
-					if (replaceCount == 1) { // not plural
-						statusLineMessage(FindReplaceMessages.FindReplace_Status_replacement_label);
-					} else {
-						String msg = FindReplaceMessages.FindReplace_Status_replacements_label;
-						msg = NLSUtility.format(msg, String.valueOf(replaceCount));
-						statusLineMessage(msg);
-					}
-					status = new ReplaceAllStatus(replaceCount);
+					return new ReplaceAllStatus(replaceCount);
 				} else {
-					String msg = NLSUtility.format(FindReplaceMessages.FindReplace_Status_noMatchWithValue_label,
-							findString);
-					statusLineMessage(false, msg);
-					status = new FindStatus(FindStatus.StatusCode.NO_MATCH);
+					return new FindStatus(FindStatus.StatusCode.NO_MATCH);
 				}
 			} catch (PatternSyntaxException ex) {
-				status = new InvalidRegExStatus(ex);
+				return new InvalidRegExStatus(ex);
 			} catch (IllegalStateException ex) {
 				// we don't keep state in this dialog
 			}
 		}
+		return new NoStatus();
 	}
 
 	@Override
-	public void performSelectAll() {
-		resetStatus();
-
+	public IFindReplaceStatus performSelectAll() {
 		if (findString != null && !findString.isEmpty()) {
 			try {
 				int selectCount = selectAll();
 				if (selectCount != 0) {
-					if (selectCount == 1) { // not plural
-						statusLineMessage(FindReplaceMessages.FindReplace_Status_selection_label);
-					} else {
-						String msg = FindReplaceMessages.FindReplace_Status_selections_label;
-						msg = NLSUtility.format(msg, String.valueOf(selectCount));
-						statusLineMessage(msg);
-					}
-					status = new FindAllStatus(selectCount);
+					return new FindAllStatus(selectCount);
 				} else {
-					String msg = NLSUtility.format(FindReplaceMessages.FindReplace_Status_noMatchWithValue_label,
-							findString);
-					statusLineMessage(false, msg);
-					status = new FindStatus(FindStatus.StatusCode.NO_MATCH);
+					return new FindStatus(FindStatus.StatusCode.NO_MATCH);
 				}
 			} catch (PatternSyntaxException ex) {
-				status = new InvalidRegExStatus(ex);
+				return new InvalidRegExStatus(ex);
 			} catch (IllegalStateException ex) {
 				// we don't keep state
 			}
 		}
+		return new NoStatus();
 	}
 
 	/**
@@ -395,7 +330,6 @@ public class FindReplaceLogic implements IFindReplaceLogic {
 	private boolean prepareTargetForEditing() {
 		if (target instanceof IFindReplaceTargetExtension2 extension) {
 			if (!extension.validateTargetState()) {
-				status = new FindStatus(FindStatus.StatusCode.READONLY);
 				return false;
 			}
 		}
@@ -403,30 +337,28 @@ public class FindReplaceLogic implements IFindReplaceLogic {
 	}
 
 	@Override
-	public boolean performSearch() {
-		boolean result = performSearch(false);
+	public IFindReplaceStatus performSearch() {
+		IFindReplaceStatus result = performSearch(false);
 		resetIncrementalBaseLocation();
 		return result;
 	}
 
-	private boolean performSearch(boolean updateFromIncrementalBaseLocation) {
-		resetStatus();
+	private IFindReplaceStatus performSearch(boolean updateFromIncrementalBaseLocation) {
 		if (findString.isEmpty()) {
 			if (isAvailableAndActive(SearchOptions.INCREMENTAL)) {
 				restoreSelectionIfEmpty();
 			}
-			return false;
+			return new NoStatus();
 		}
 
-		boolean somethingFound = false;
 		try {
-			return somethingFound = findNext(updateFromIncrementalBaseLocation);
+			return findNext(updateFromIncrementalBaseLocation);
 		} catch (PatternSyntaxException ex) {
-			status = new InvalidRegExStatus(ex);
+			return new InvalidRegExStatus(ex);
 		} catch (IllegalStateException ex) {
-			// we don't keep state in this dialog
+			// the target cannot search in its current state
+			return new FindStatus(FindStatus.StatusCode.NO_MATCH);
 		}
-		return somethingFound;
 	}
 
 	/**
@@ -456,10 +388,6 @@ public class FindReplaceLogic implements IFindReplaceLogic {
 	 *
 	 */
 	private int replaceAll() {
-		if (!prepareTargetForEditing()) {
-			return 0;
-		}
-
 		List<Point> replacements = new ArrayList<>();
 		if (replaceCounter != null) {
 			replaceCounter.reset();
@@ -467,13 +395,15 @@ public class FindReplaceLogic implements IFindReplaceLogic {
 		executeInForwardMode(() -> {
 			executeWithReplaceAllEnabled(() -> {
 				List<Point> matches = findAllMatches();
+				// Counter values ascend in document order, whatever the order of replacement
+				List<String> replaceStrings = matches.stream().map(match -> buildReplaceString()).toList();
 				// Replace from last to first so earlier match offsets stay valid
 				for (int i = matches.size() - 1; i >= 0; i--) {
 					Point match = matches.get(i);
 					// replaceSelection() reads the adapter's current match and expands $n from it,
 					// so the match has to be re-established before each replacement.
 					findAndSelect(match.x);
-					replacements.add(replaceSelection());
+					replacements.add(replaceSelection(replaceStrings.get(i)));
 				}
 			});
 		});
@@ -545,32 +475,18 @@ public class FindReplaceLogic implements IFindReplaceLogic {
 
 	/**
 	 * Returns the position of the specified search string, or <code>-1</code> if
-	 * the string can not be found when searching using the given options.
+	 * the string can not be found when searching from the given position using the
+	 * given options without wrapping around.
 	 *
 	 * @param startPosition the position at which to start the search
 	 * @return the occurrence of the find string following the options or
 	 *         <code>-1</code> if nothing found
 	 */
 	private int findIndex(int startPosition) {
-		int index = 0;
 		if (isAvailableAndActive(SearchOptions.FORWARD)) {
-			index = findAndSelect(startPosition);
-		} else {
-			index = startPosition == 0 ? -1
-					: findAndSelect(startPosition - 1);
+			return findAndSelect(startPosition);
 		}
-
-		if (index == -1) {
-
-			if (isAvailableAndActive(SearchOptions.WRAP)) {
-				statusLineMessage(FindReplaceMessages.FindReplace_Status_wrapped_label);
-				status = new FindStatus(FindStatus.StatusCode.WRAPPED);
-				index = findAndSelect(-1);
-			} else {
-				status = new FindStatus(FindStatus.StatusCode.NO_MATCH);
-			}
-		}
-		return index;
+		return startPosition == 0 ? -1 : findAndSelect(startPosition - 1);
 	}
 
 	@Override
@@ -593,16 +509,17 @@ public class FindReplaceLogic implements IFindReplaceLogic {
 	}
 
 	/**
-	 * Replaces the selection with the current replace string. If the regex search
+	 * Replaces the selection with the given replace string. If the regex search
 	 * option has been activated, the replace string is considered as regex replace
 	 * pattern which will get expanded if the underlying target supports it. Returns
 	 * the region of the inserted text; note that the returned selection covers the
 	 * expanded pattern in case of regex replace.
 	 *
+	 * @param effectiveReplaceString the replace string, see
+	 *                               {@link #buildReplaceString()}
 	 * @return the selection after replacing, i.e. the inserted text
 	 */
-	private Point replaceSelection() {
-		String effectiveReplaceString = buildReplaceString();
+	private Point replaceSelection(String effectiveReplaceString) {
 		if (target instanceof IFindReplaceTargetExtension3) {
 			((IFindReplaceTargetExtension3) target).replaceSelection(effectiveReplaceString,
 					isAvailableAndActive(SearchOptions.REGEX));
@@ -613,29 +530,26 @@ public class FindReplaceLogic implements IFindReplaceLogic {
 		return target.getSelection();
 	}
 
-	private boolean findNext(boolean updateFromIncrementalBaseLocation) {
+	private IFindReplaceStatus findNext(boolean updateFromIncrementalBaseLocation) {
 
 		if (target == null) {
-			return false;
+			return new NoStatus();
 		}
 
 		int findReplacePosition = calculateFindBeginningOffset(updateFromIncrementalBaseLocation);
 
+		IFindReplaceStatus result = new NoStatus();
 		int index = findIndex(findReplacePosition);
+		if (index == -1 && isAvailableAndActive(SearchOptions.WRAP)) {
+			result = new FindStatus(FindStatus.StatusCode.WRAPPED);
+			index = findAndSelect(-1);
+		}
 
 		if (index == -1) {
-			String msg = NLSUtility.format(FindReplaceMessages.FindReplace_Status_noMatchWithValue_label, findString);
-			statusLineMessage(false, msg);
-			status = new FindStatus(FindStatus.StatusCode.NO_MATCH);
-			return false;
+			return new FindStatus(FindStatus.StatusCode.NO_MATCH);
 		}
 
-		if (isActive(SearchOptions.FORWARD) && index >= findReplacePosition
-				|| !isActive(SearchOptions.FORWARD) && index <= findReplacePosition) {
-			statusLineMessage(""); //$NON-NLS-1$
-		}
-
-		return true;
+		return result;
 	}
 
 	private int calculateFindBeginningOffset(boolean updateFromExistingBaseLocation) {
@@ -661,34 +575,26 @@ public class FindReplaceLogic implements IFindReplaceLogic {
 	}
 
 	@Override
-	public boolean performReplaceAndFind() {
-		resetStatus();
-		if (performSelectAndReplace()) {
-			performSearch();
-			return true;
-		}
-		return false;
-	}
-
-	@Override
-	public boolean performSelectAndReplace() {
-		resetStatus();
+	public IFindReplaceStatus performSelectAndReplace() {
+		IFindReplaceStatus searchStatus = new NoStatus();
 		if (!selectMatchAtSelection()) {
-			performSearch();
+			searchStatus = performSearch();
 		}
-		if (getStatus().wasSuccessful()) {
-			if (!prepareTargetForEditing()) {
-				return false;
-			}
-			try {
-				replaceSelection();
-				return true;
-			} catch (PatternSyntaxException ex) {
-				status = new InvalidRegExStatus(ex);
-			} catch (IllegalStateException ex) {
-			}
+		if (!searchStatus.wasSuccessful()) {
+			return searchStatus;
 		}
-		return false;
+		if (!prepareTargetForEditing()) {
+			return new FindStatus(FindStatus.StatusCode.READONLY);
+		}
+		try {
+			replaceSelection(buildReplaceString());
+			return searchStatus;
+		} catch (PatternSyntaxException ex) {
+			return new InvalidRegExStatus(ex);
+		} catch (IllegalStateException ex) {
+			// the target refuses to replace a selection that its last search did not find
+			return new FindStatus(FindStatus.StatusCode.NO_MATCH);
+		}
 	}
 
 	/**
@@ -704,8 +610,13 @@ public class FindReplaceLogic implements IFindReplaceLogic {
 			return false;
 		}
 		Point selection = target.getSelection();
-		if (findAndSelect(selection.x, true) == selection.x && selection.equals(target.getSelection())) {
-			return true;
+		try {
+			if (findAndSelect(selection.x, true) == selection.x && selection.equals(target.getSelection())) {
+				return true;
+			}
+		} catch (IllegalStateException ex) {
+			// the target cannot search in its current state, the caller's search reports it
+			return false;
 		}
 		if (target instanceof IFindReplaceTargetExtension extension) {
 			extension.setSelection(selection.x, selection.y);
@@ -732,7 +643,6 @@ public class FindReplaceLogic implements IFindReplaceLogic {
 
 	@Override
 	public void updateTarget(IFindReplaceTarget newTarget, boolean canEditTarget) {
-		resetStatus();
 		this.isTargetEditable = canEditTarget;
 
 		if (this.target != newTarget) {
@@ -780,28 +690,6 @@ public class FindReplaceLogic implements IFindReplaceLogic {
 	private boolean isEditable() {
 		boolean isEditable = (target == null ? false : target.isEditable());
 		return isTargetEditable && isEditable;
-	}
-
-	/**
-	 * Sets the given status message in the status line.
-	 *
-	 * @param error         <code>true</code> if it is an error
-	 * @param editorMessage the message to display in the editor's status line
-	 */
-	private void statusLineMessage(boolean error, String editorMessage) {
-		IEditorStatusLine statusLine = getStatusLineManager();
-		if (statusLine != null) {
-			statusLine.setMessage(error, editorMessage, null);
-		}
-	}
-
-	/**
-	 * Sets the given message in the status line.
-	 *
-	 * @param message the message
-	 */
-	private void statusLineMessage(String message) {
-		statusLineMessage(false, message);
 	}
 
 	@Override

@@ -123,35 +123,4 @@ import org.eclipse.core.runtime.Assert;
 			values[target++] = valueBuffer[left++];
 		}
 	}
-
-	private void internalSort(Object[] keys, Object[] values, int left, int right) { //FLLDCIM: MARK — ML METHOD_SPLIT METHOD
-		int original_left = left;
-		int original_right = right;
-
-		Object mid = keys[(left + right) / 2];
-		do { //FLLDCIM: MARK — M32 LOOP_TO_LANE LOOP
-			while (fComparator.compare(keys[left], mid) < 0) { //FLLDCIM: MARK — M32 LOOP_TO_LANE LOOP
-				left++;
-			}
-
-			while (fComparator.compare(mid, keys[right]) < 0) { //FLLDCIM: MARK — M32 LOOP_TO_LANE LOOP
-				right--;
-			}
-
-			if (left <= right) {
-				swap(keys, left, right);
-				swap(values, left, right);
-				left++;
-				right--;
-			}
-		} while (left <= right);
-
-		if (original_left < right) {
-			internalSort(keys, values, original_left, right);
-		}
-
-		if (left < original_right) {
-			internalSort(keys, values, left, original_right);
-		}
-	}
 }

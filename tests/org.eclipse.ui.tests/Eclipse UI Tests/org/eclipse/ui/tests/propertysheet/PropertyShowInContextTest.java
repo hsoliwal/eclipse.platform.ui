@@ -14,9 +14,10 @@
 
 package org.eclipse.ui.tests.propertysheet;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.eclipse.jface.viewers.ISelection;
 import org.eclipse.jface.viewers.StructuredSelection;
@@ -25,7 +26,7 @@ import org.eclipse.ui.IViewPart;
 import org.eclipse.ui.PartInitException;
 import org.eclipse.ui.part.ShowInContext;
 import org.eclipse.ui.views.properties.PropertyShowInContext;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /**
  * @since 3.5
@@ -69,7 +70,7 @@ public class PropertyShowInContextTest extends AbstractPropertySheetTest {
 				StructuredSelection.EMPTY);
 		assertEquals(psc1.hashCode(), psc2.hashCode());
 		psc2.setSelection(new StructuredSelection(new Object()));
-		assertFalse(psc1.hashCode() == psc2.hashCode());
+		assertNotEquals(psc2.hashCode(), psc1.hashCode());
 	}
 
 	/**
@@ -86,7 +87,7 @@ public class PropertyShowInContextTest extends AbstractPropertySheetTest {
 		assertEquals(psc1.hashCode(), psc2.hashCode());
 
 		psc2.setPart(null);
-		assertFalse(psc1.hashCode() == psc2.hashCode());
+		assertNotEquals(psc2.hashCode(), psc1.hashCode());
 	}
 
 	/**
@@ -113,7 +114,7 @@ public class PropertyShowInContextTest extends AbstractPropertySheetTest {
 				new ShowInContext(new Object(), null));
 		ShowInContext psc2 = new PropertyShowInContext(showView,
 				new ShowInContext(null, null));
-		assertFalse(psc1.hashCode() == psc2.hashCode());
+		assertNotEquals(psc2.hashCode(), psc1.hashCode());
 	}
 
 	/**
@@ -127,7 +128,7 @@ public class PropertyShowInContextTest extends AbstractPropertySheetTest {
 				new ShowInContext(null, null));
 		ShowInContext psc2 = new PropertyShowInContext(showView,
 				new ShowInContext(null, StructuredSelection.EMPTY));
-		assertFalse(psc1.hashCode() == psc2.hashCode());
+		assertNotEquals(psc2.hashCode(), psc1.hashCode());
 	}
 
 	/**

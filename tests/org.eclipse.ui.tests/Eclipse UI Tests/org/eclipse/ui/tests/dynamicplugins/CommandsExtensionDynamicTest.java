@@ -13,9 +13,11 @@
  *******************************************************************************/
 package org.eclipse.ui.tests.dynamicplugins;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.eclipse.core.commands.Command;
 import org.eclipse.core.commands.ExecutionEvent;
@@ -33,8 +35,8 @@ import org.eclipse.ui.contexts.IContextService;
 import org.eclipse.ui.handlers.IHandlerService;
 import org.eclipse.ui.internal.registry.IWorkbenchRegistryConstants;
 import org.eclipse.ui.keys.IBindingService;
-import org.junit.Ignore;
-import org.junit.Test;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 
 /**
  * Tests whether the "org.eclipse.ui.commands" extension point can be added and
@@ -42,7 +44,7 @@ import org.junit.Test;
  *
  * @since 3.1.1
  */
-@Ignore("Bug 405296")
+@Disabled("Bug 405296")
 public final class CommandsExtensionDynamicTest extends DynamicTestCase {
 
 	/**
@@ -97,7 +99,7 @@ public final class CommandsExtensionDynamicTest extends DynamicTestCase {
 		Binding[] bindings;
 		boolean found;
 
-		assertTrue(!"monkey".equals(bindingService.getActiveScheme().getId()));
+		assertNotEquals("monkey", bindingService.getActiveScheme().getId());
 		found = false;
 		bindings = bindingService.getBindings();
 		if (bindings != null) {
@@ -115,7 +117,7 @@ public final class CommandsExtensionDynamicTest extends DynamicTestCase {
 				}
 			}
 		}
-		assertTrue(!found);
+		assertFalse(found);
 		NamedHandleObject bindingMonkey1 = bindingService.getScheme("monkey");
 		assertThrows(NotDefinedException.class, () -> bindingMonkey1.getName());
 
@@ -133,7 +135,7 @@ public final class CommandsExtensionDynamicTest extends DynamicTestCase {
 
 		getBundle();
 
-		assertTrue("monkey".equals(bindingService.getActiveScheme().getId()));
+		assertEquals("monkey", bindingService.getActiveScheme().getId());
 		found = false;
 		bindings = bindingService.getBindings();
 		if (bindings != null) {
@@ -153,20 +155,20 @@ public final class CommandsExtensionDynamicTest extends DynamicTestCase {
 		}
 		assertTrue(found);
 		NamedHandleObject bindingMonkey2 = bindingService.getScheme("monkey");
-		assertTrue("Monkey".equals(bindingMonkey2.getName()));
+		assertEquals("Monkey", bindingMonkey2.getName());
 		Command command2 = commandService.getCommand("monkey");
 		command2.execute(new ExecutionEvent());
 		assertEquals("Monkey", command2.getName());
 		NamedHandleObject commandMonkey2 = commandService.getCommand("monkey");
-		assertTrue("Monkey".equals(commandMonkey2.getName()));
+		assertEquals("Monkey", commandMonkey2.getName());
 		NamedHandleObject contextContext2 = contextService.getContext("context");
-		assertTrue("Monkey".equals(contextContext2.getName()));
+		assertEquals("Monkey", contextContext2.getName());
 		NamedHandleObject contextScope2 = contextService.getContext("scope");
-		assertTrue("Monkey".equals(contextScope2.getName()));
+		assertEquals("Monkey", contextScope2.getName());
 
 		removeBundle();
 
-		assertTrue(!"monkey".equals(bindingService.getActiveScheme().getId()));
+		assertNotEquals("monkey", bindingService.getActiveScheme().getId());
 		found = false;
 		bindings = bindingService.getBindings();
 		if (bindings != null) {
@@ -184,7 +186,7 @@ public final class CommandsExtensionDynamicTest extends DynamicTestCase {
 				}
 			}
 		}
-		assertTrue(!found);
+		assertFalse(found);
 		NamedHandleObject bindingMonkey3 = bindingService.getScheme("monkey");
 		assertThrows(NotDefinedException.class, () -> bindingMonkey3.getName());
 		NamedHandleObject commandMonkey3 = commandService.getCommand("monkey");

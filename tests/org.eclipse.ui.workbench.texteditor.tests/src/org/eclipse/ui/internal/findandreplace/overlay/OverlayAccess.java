@@ -28,6 +28,8 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.ToolItem;
 
+import org.eclipse.jface.resource.JFaceColors;
+
 import org.eclipse.jface.text.IFindReplaceTarget;
 import org.eclipse.jface.text.IFindReplaceTargetExtension;
 
@@ -103,6 +105,9 @@ class OverlayAccess implements IFindReplaceUIAccess {
 	public void closeAndRestore() {
 		restoreInitialConfiguration();
 		assertInitialConfiguration();
+		// The overlay remembers whether the replace bar was open for the next overlay
+		// it opens, so leaving it open here would change how the next test starts.
+		closeReplaceDialog();
 		close();
 	}
 
@@ -144,6 +149,14 @@ class OverlayAccess implements IFindReplaceUIAccess {
 	@Override
 	public String getFindText() {
 		return find.getText();
+	}
+
+	/**
+	 * {@return whether the search field is colored to indicate that the last
+	 * operation started from it found nothing}
+	 */
+	public boolean isFindTextMarkedAsNotFound() {
+		return JFaceColors.getErrorText(find.getDisplay()).equals(find.getTextBar().getForeground());
 	}
 
 	@Override

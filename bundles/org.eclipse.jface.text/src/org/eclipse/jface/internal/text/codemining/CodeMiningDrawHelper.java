@@ -11,7 +11,6 @@
 package org.eclipse.jface.internal.text.codemining;
 
 import org.eclipse.jface.text.codemining.ICodeMining;
-import org.eclipse.jface.text.codemining.IPlaceholderCodeMining;
 
 final class CodeMiningDrawHelper {
 
@@ -26,8 +25,8 @@ final class CodeMiningDrawHelper {
 	 * If the mining has a {@code null} label and is not resolved, the {@code redrawRunnable} is
 	 * invoked. If the mining is resolved without error, the resolved minings array is updated.
 	 * <p>
-	 * The returned mining can be an unresolved mining if it is a placeholder code mining and has a
-	 * non-empty {@linkplain IPlaceholderCodeMining#getPlaceholderLabel() placeholder label}.
+	 * The returned mining can be an unresolved mining if it has a non-empty
+	 * {@linkplain ICodeMining#getPlaceholderLabel() placeholder label}.
 	 *
 	 * @param mining The mining at {@code index}
 	 * @param index The index of the mining
@@ -119,12 +118,8 @@ final class CodeMiningDrawHelper {
 			return ResolveState.RESOLVED;
 		}
 
-		if (mining instanceof IPlaceholderCodeMining placeholderMining) {
-			String placeholderLabel= placeholderMining.getPlaceholderLabel();
-
-			if (placeholderLabel != null && !placeholderLabel.isEmpty()) {
-				return ResolveState.UNRESOLVED_WITH_PLACEHOLDER;
-			}
+		if (CodeMiningManager.hasPlaceholder(mining)) {
+			return ResolveState.UNRESOLVED_WITH_PLACEHOLDER;
 		}
 
 		return ResolveState.UNRESOLVED;

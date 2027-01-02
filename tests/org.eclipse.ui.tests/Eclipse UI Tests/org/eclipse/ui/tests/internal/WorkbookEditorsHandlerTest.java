@@ -15,8 +15,8 @@
 
 package org.eclipse.ui.tests.internal;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.util.Arrays;
@@ -46,17 +46,15 @@ import org.eclipse.ui.internal.WorkbenchPage;
 import org.eclipse.ui.internal.WorkbenchPartReference;
 import org.eclipse.ui.internal.WorkbookEditorsHandler;
 import org.eclipse.ui.part.FileEditorInput;
-import org.eclipse.ui.tests.harness.util.CloseTestWindowsRule;
+import org.eclipse.ui.tests.harness.util.CloseTestWindowsExtension;
 import org.eclipse.ui.tests.harness.util.FileUtil;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
+@ExtendWith(CloseTestWindowsExtension.class)
 public class WorkbookEditorsHandlerTest {
-
-	@Rule
-	public final CloseTestWindowsRule closeTestWindowsRule = new CloseTestWindowsRule();
 
 	private static final String PROJECT_NAME = "WorkbookEditorsHandlerTest";
 	private static final String PROJECT_NAME_1 = PROJECT_NAME + 1;
@@ -66,7 +64,7 @@ public class WorkbookEditorsHandlerTest {
 	private IProject project1;
 	private IProject project2;
 
-	@Before
+	@BeforeEach
 	public final void setUp() throws CoreException {
 		activeWindow = PlatformUI.getWorkbench().getActiveWorkbenchWindow();
 		activePage = activeWindow.getActivePage();
@@ -74,7 +72,7 @@ public class WorkbookEditorsHandlerTest {
 		project2 = FileUtil.createProject(PROJECT_NAME_2);
 	}
 
-	@After
+	@AfterEach
 	public final void tearDown() throws Exception {
 		try {
 			if (project1 != null) {
@@ -110,9 +108,9 @@ public class WorkbookEditorsHandlerTest {
 
 		handler.execute(event);
 
-		assertEquals("Display text should match file name", fileName, handler.tableItemTexts.get(0));
-		assertEquals("Selection should be on current editor if only one editor is open", fileName,
-				handler.tableItemTexts.get(0));
+		assertEquals(fileName, handler.tableItemTexts.get(0), "Display text should match file name");
+		assertEquals(fileName, handler.tableItemTexts.get(0),
+				"Selection should be on current editor if only one editor is open");
 	}
 
 	@Test
@@ -131,10 +129,10 @@ public class WorkbookEditorsHandlerTest {
 
 		handler.execute(event);
 
-		assertEquals("Display text should match file name", fileName, handler.tableItemTexts.get(0));
-		assertEquals("Display text should match file name", fileName, handler.tableItemTexts.get(1));
-		assertEquals("Selection should be the editor that was active before the currently active editor", fileName,
-				handler.tableItemTexts.get(1));
+		assertEquals(fileName, handler.tableItemTexts.get(0), "Display text should match file name");
+		assertEquals(fileName, handler.tableItemTexts.get(1), "Display text should match file name");
+		assertEquals(fileName, handler.tableItemTexts.get(1),
+				"Selection should be the editor that was active before the currently active editor");
 	}
 
 	@Test
@@ -157,18 +155,18 @@ public class WorkbookEditorsHandlerTest {
 		// Test without verifying order because order after editor split differs between
 		// operating systems right now (only in tests)
 		List<String> tableItemTexts = handler.tableItemTexts;
-		assertTrue("Text should have folder prepended because of name clash (split editor)",
-				tableItemTexts.stream().anyMatch(text -> text.equals(PROJECT_NAME_2 + File.separator + fileName)));
-		assertTrue("Text should have folder prepended because of name clash",
-				tableItemTexts.stream().anyMatch(text -> text.equals(PROJECT_NAME_1 + File.separator + fileName)));
+		assertTrue(tableItemTexts.stream().anyMatch(text -> text.equals(PROJECT_NAME_2 + File.separator + fileName)),
+				"Text should have folder prepended because of name clash (split editor)");
+		assertTrue(tableItemTexts.stream().anyMatch(text -> text.equals(PROJECT_NAME_1 + File.separator + fileName)),
+				"Text should have folder prepended because of name clash");
 		long referencesToSplitFile = tableItemTexts.stream()
 				.filter(text -> text.equals(PROJECT_NAME_2 + File.separator + fileName)).count();
-		assertEquals("File in Editor that has been split should show up two times in the popup", 2,
-				referencesToSplitFile);
+		assertEquals(2, referencesToSplitFile,
+				"File in Editor that has been split should show up two times in the popup");
 		long referencesOtherFile = tableItemTexts.stream()
 				.filter(text -> text.equals(PROJECT_NAME_1 + File.separator + fileName)).count();
-		assertEquals("File in editor that has not been split should show up once in the popup", 1, referencesOtherFile);
-		assertEquals("Popup should contain three editor references", 3, tableItemTexts.size());
+		assertEquals(1, referencesOtherFile, "File in editor that has not been split should show up once in the popup");
+		assertEquals(3, tableItemTexts.size(), "Popup should contain three editor references");
 	}
 
 	@Test
@@ -188,11 +186,11 @@ public class WorkbookEditorsHandlerTest {
 
 		handler.execute(event);
 
-		assertEquals("Display text should match file name", fileName, handler.tableItemTexts.get(0));
-		assertEquals("Display text should match file name", fileName, handler.tableItemTexts.get(1));
-		assertEquals("Display text should match file name", fileName, handler.tableItemTexts.get(2));
-		assertEquals("Selection should be the editor that was active before the currently active editor", fileName,
-				handler.tableItemTexts.get(1));
+		assertEquals(fileName, handler.tableItemTexts.get(0), "Display text should match file name");
+		assertEquals(fileName, handler.tableItemTexts.get(1), "Display text should match file name");
+		assertEquals(fileName, handler.tableItemTexts.get(2), "Display text should match file name");
+		assertEquals(fileName, handler.tableItemTexts.get(1),
+				"Selection should be the editor that was active before the currently active editor");
 	}
 
 	@Test
@@ -213,16 +211,16 @@ public class WorkbookEditorsHandlerTest {
 
 		handler.execute(event);
 
-		assertEquals("Display text should match file name", PROJECT_NAME_2 + File.separator + fileName,
-				handler.tableItemTexts.get(0));
-		assertEquals("Display text should match file name", PROJECT_NAME_2 + File.separator + fileName,
-				handler.tableItemTexts.get(1));
-		assertEquals("Display text should match file name", PROJECT_NAME_2 + File.separator + fileName,
-				handler.tableItemTexts.get(2));
-		assertEquals("Display text should match file name", PROJECT_NAME_1 + File.separator + fileName,
-				handler.tableItemTexts.get(3));
-		assertEquals("Selection should be the editor that was active before the currently active editor",
-				PROJECT_NAME_2 + File.separator + fileName, handler.tableItemTexts.get(1));
+		assertEquals(PROJECT_NAME_2 + File.separator + fileName, handler.tableItemTexts.get(0),
+				"Display text should match file name");
+		assertEquals(PROJECT_NAME_2 + File.separator + fileName, handler.tableItemTexts.get(1),
+				"Display text should match file name");
+		assertEquals(PROJECT_NAME_2 + File.separator + fileName, handler.tableItemTexts.get(2),
+				"Display text should match file name");
+		assertEquals(PROJECT_NAME_1 + File.separator + fileName, handler.tableItemTexts.get(3),
+				"Display text should match file name");
+		assertEquals(PROJECT_NAME_2 + File.separator + fileName, handler.tableItemTexts.get(1),
+				"Selection should be the editor that was active before the currently active editor");
 	}
 
 	@Test
@@ -240,10 +238,10 @@ public class WorkbookEditorsHandlerTest {
 
 		handler.execute(event);
 
-		assertEquals("Display text should match file name", fileName2, handler.tableItemTexts.get(0));
-		assertEquals("Display text should match file name", fileName, handler.tableItemTexts.get(1));
-		assertEquals("Selection should be the editor that was active before the currently active editor", fileName,
-				handler.tableItemTexts.get(1));
+		assertEquals(fileName2, handler.tableItemTexts.get(0), "Display text should match file name");
+		assertEquals(fileName, handler.tableItemTexts.get(1), "Display text should match file name");
+		assertEquals(fileName, handler.tableItemTexts.get(1),
+				"Selection should be the editor that was active before the currently active editor");
 	}
 
 	@Test
@@ -260,12 +258,12 @@ public class WorkbookEditorsHandlerTest {
 
 		handler.execute(event);
 
-		assertEquals("Text should have folder prepended because of name clash",
-				PROJECT_NAME_2 + File.separator + fileName, handler.tableItemTexts.get(0));
-		assertEquals("Text should have folder prepended because of name clash",
-				PROJECT_NAME_1 + File.separator + fileName, handler.tableItemTexts.get(1));
-		assertEquals("Selection should be the editor that was active before the currently active editor",
-				PROJECT_NAME_1 + File.separator + fileName, handler.tableItemTexts.get(1));
+		assertEquals(PROJECT_NAME_2 + File.separator + fileName, handler.tableItemTexts.get(0),
+				"Text should have folder prepended because of name clash");
+		assertEquals(PROJECT_NAME_1 + File.separator + fileName, handler.tableItemTexts.get(1),
+				"Text should have folder prepended because of name clash");
+		assertEquals(PROJECT_NAME_1 + File.separator + fileName, handler.tableItemTexts.get(1),
+				"Selection should be the editor that was active before the currently active editor");
 	}
 
 	@Test
@@ -284,13 +282,13 @@ public class WorkbookEditorsHandlerTest {
 
 		handler.execute(event);
 
-		assertEquals("Text should have folder prepended because of name clash",
-				PROJECT_NAME_2 + File.separator + fileName, handler.tableItemTexts.get(0));
-		assertEquals("Text should have folder prepended because of name clash",
-				PROJECT_NAME_1 + File.separator + fileName, handler.tableItemTexts.get(1));
-		assertEquals("Display name should equal to file name", otherFileName, handler.tableItemTexts.get(2));
-		assertEquals("Selection should be the editor that was active before the currently active editor",
-				PROJECT_NAME_1 + File.separator + fileName, handler.tableItemTexts.get(1));
+		assertEquals(PROJECT_NAME_2 + File.separator + fileName, handler.tableItemTexts.get(0),
+				"Text should have folder prepended because of name clash");
+		assertEquals(PROJECT_NAME_1 + File.separator + fileName, handler.tableItemTexts.get(1),
+				"Text should have folder prepended because of name clash");
+		assertEquals(otherFileName, handler.tableItemTexts.get(2), "Display name should equal to file name");
+		assertEquals(PROJECT_NAME_1 + File.separator + fileName, handler.tableItemTexts.get(1),
+				"Selection should be the editor that was active before the currently active editor");
 	}
 
 	@Test
@@ -311,12 +309,12 @@ public class WorkbookEditorsHandlerTest {
 
 		handler.execute(event);
 
-		assertEquals("Text should have first differing folder and the mark for collapsed matching folders prepended",
-				"test2" + File.separator + "..." + File.separator + fileName, handler.tableItemTexts.get(0));
-		assertEquals("Text should have first differing folder and the mark for collapsed matching folders prepended",
-				"test1" + File.separator + "..." + File.separator + fileName, handler.tableItemTexts.get(1));
-		assertEquals("Selection should be the editor that was active before the currently active editor",
-				"test1" + File.separator + "..." + File.separator + fileName, handler.tableItemTexts.get(1));
+		assertEquals("test2" + File.separator + "..." + File.separator + fileName, handler.tableItemTexts.get(0),
+				"Text should have first differing folder and the mark for collapsed matching folders prepended");
+		assertEquals("test1" + File.separator + "..." + File.separator + fileName, handler.tableItemTexts.get(1),
+				"Text should have first differing folder and the mark for collapsed matching folders prepended");
+		assertEquals("test1" + File.separator + "..." + File.separator + fileName, handler.tableItemTexts.get(1),
+				"Selection should be the editor that was active before the currently active editor");
 	}
 
 	@Test
@@ -341,18 +339,15 @@ public class WorkbookEditorsHandlerTest {
 
 		handler.execute(event);
 
-		assertEquals("Text should have parent folder prepended", "bar" + File.separator + fileName,
-				handler.tableItemTexts.get(0));
-		assertEquals("Text should have first differing folder and the mark for collapsed matching folders prepended",
-				String.join(File.separator, "test2", "...", fileName),
-				handler.tableItemTexts.get(1));
-		assertEquals("Text should have first differing folder and the mark for collapsed matching folders prepended",
-				String.join(File.separator, "test1", "...", fileName),
-				handler.tableItemTexts.get(2));
-		assertEquals("There should only ever be one selected editor", 1, handler.selectionTexts.size());
-		assertEquals("Selection should be the editor that was active before the currently active editor",
-				String.join(File.separator, "test2", "...", fileName),
-				handler.tableItemTexts.get(1));
+		assertEquals("bar" + File.separator + fileName, handler.tableItemTexts.get(0),
+				"Text should have parent folder prepended");
+		assertEquals(String.join(File.separator, "test2", "...", fileName), handler.tableItemTexts.get(1),
+				"Text should have first differing folder and the mark for collapsed matching folders prepended");
+		assertEquals(String.join(File.separator, "test1", "...", fileName), handler.tableItemTexts.get(2),
+				"Text should have first differing folder and the mark for collapsed matching folders prepended");
+		assertEquals(1, handler.selectionTexts.size(), "There should only ever be one selected editor");
+		assertEquals(String.join(File.separator, "test2", "...", fileName), handler.tableItemTexts.get(1),
+				"Selection should be the editor that was active before the currently active editor");
 	}
 
 	@Test
@@ -386,8 +381,8 @@ public class WorkbookEditorsHandlerTest {
 
 		handler.execute(event);
 
-		assertEquals("Display text should match name of editor input", editorInputName, handler.tableItemTexts.get(0));
-		assertEquals("Display text should match name of editor input", editorInputName, handler.tableItemTexts.get(1));
+		assertEquals(editorInputName, handler.tableItemTexts.get(0), "Display text should match name of editor input");
+		assertEquals(editorInputName, handler.tableItemTexts.get(1), "Display text should match name of editor input");
 	}
 
 	@Test

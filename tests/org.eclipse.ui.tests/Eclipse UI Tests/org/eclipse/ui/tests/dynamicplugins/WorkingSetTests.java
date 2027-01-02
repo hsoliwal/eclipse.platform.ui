@@ -15,10 +15,10 @@
 package org.eclipse.ui.tests.dynamicplugins;
 
 import static org.eclipse.ui.tests.harness.util.UITestUtil.processEvents;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import org.eclipse.core.resources.IResource;
 import org.eclipse.core.resources.ResourcesPlugin;
@@ -30,8 +30,8 @@ import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.internal.WorkingSet;
 import org.eclipse.ui.internal.registry.IWorkbenchRegistryConstants;
 import org.eclipse.ui.intro.IIntroPart;
-import org.junit.Ignore;
-import org.junit.Test;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 import org.osgi.framework.Bundle;
 
 /**
@@ -45,7 +45,7 @@ public class WorkingSetTests extends DynamicTestCase {
 	}
 
 	@Test
-	@Ignore
+	@Disabled
 	@Override
 	public void testClass() throws Exception {
 		super.testClass();
@@ -96,8 +96,7 @@ public class WorkingSetTests extends DynamicTestCase {
 			getBundle();
 			getBundle().loadClass(getMarkerClass()); // ensure the class is
 														// loaded
-			assertEquals("Bundle not active after classloading", Bundle.ACTIVE,
-					getBundle().getState());
+			assertEquals(Bundle.ACTIVE, getBundle().getState(), "Bundle not active after classloading");
 			PropertyChangeEvent event = events[0];
 			int i = 0;
 			while (event == null && i <= 10) {
@@ -117,8 +116,7 @@ public class WorkingSetTests extends DynamicTestCase {
 					event.getProperty());
 			assertEquals(null, event.getOldValue());
 			assertNotNull(event.getNewValue());
-			assertTrue(event.getNewValue().getClass().getName().equals(
-					"org.eclipse.ui.dynamic.DynamicWorkingSetUpdater"));
+			assertEquals("org.eclipse.ui.dynamic.DynamicWorkingSetUpdater", event.getNewValue().getClass().getName());
 			events[0] = null;
 			i = 0;
 			removeBundle();
@@ -140,8 +138,7 @@ public class WorkingSetTests extends DynamicTestCase {
 					event.getProperty());
 			assertEquals(null, event.getNewValue());
 			assertNotNull(event.getOldValue());
-			assertTrue(event.getOldValue().getClass().getName().equals(
-					"org.eclipse.ui.dynamic.DynamicWorkingSetUpdater"));
+			assertEquals("org.eclipse.ui.dynamic.DynamicWorkingSetUpdater", event.getOldValue().getClass().getName());
 		} finally {
 			workingSetManager
 					.removePropertyChangeListener(propertyChangeListener);
@@ -179,16 +176,14 @@ public class WorkingSetTests extends DynamicTestCase {
 		assertEquals(elementsToAdapt, adaptedElements);
 		getBundle();
 		// ensure that the bundle is not already active
-		assertFalse("Bundle is active too early", Bundle.ACTIVE == getBundle()
-				.getState());
+		assertNotEquals(Bundle.ACTIVE, getBundle().getState(), "Bundle is active too early");
 		adaptedElements = workingSet.adaptElements(elementsToAdapt);
 		assertEquals(1, adaptedElements.length);
 		// ensure that the adapter above has been invoked
 		assertEquals(ResourcesPlugin.getWorkspace().getRoot(),
 				adaptedElements[0]);
 		// ensure that the bundle is still not active
-		assertFalse("Bundle is active after adapt",
-				Bundle.ACTIVE == getBundle().getState());
+		assertNotEquals(Bundle.ACTIVE, getBundle().getState(), "Bundle is active after adapt");
 
 		removeBundle();
 		adaptedElements = workingSet.adaptElements(elementsToAdapt);
@@ -228,20 +223,18 @@ public class WorkingSetTests extends DynamicTestCase {
 		assertEquals(elementsToAdapt, adaptedElements);
 		getBundle();
 		// ensure that the bundle is not already active
-		assertFalse("Bundle is active too early", Bundle.ACTIVE == getBundle()
-				.getState());
+		assertNotEquals(Bundle.ACTIVE, getBundle().getState(), "Bundle is active too early");
 		adaptedElements = workingSet.adaptElements(elementsToAdapt);
 		// ensure that the identity is still returned, confirming that the
 		// bundle has not been activated
 		assertEquals(elementsToAdapt, adaptedElements);
 		// activate the bundle by touching a class
 		getBundle().loadClass(getMarkerClass());
-		assertEquals("Bundle not active after classloading", Bundle.ACTIVE,
-				getBundle().getState());
+		assertEquals(Bundle.ACTIVE, getBundle().getState(), "Bundle not active after classloading");
 		// try the adapt again. The custom element adapter should be used
 		adaptedElements = workingSet.adaptElements(elementsToAdapt);
 		assertEquals(1, adaptedElements.length);
-		assertTrue(adaptedElements[0] instanceof IIntroPart);
+		assertInstanceOf(IIntroPart.class, adaptedElements[0]);
 
 		removeBundle();
 		adaptedElements = workingSet.adaptElements(elementsToAdapt);

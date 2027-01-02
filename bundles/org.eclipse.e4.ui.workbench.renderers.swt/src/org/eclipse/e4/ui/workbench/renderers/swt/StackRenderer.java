@@ -132,6 +132,7 @@ public class StackRenderer extends LazyStackRenderer {
 	private static final String ONBOARDING_COMPOSITE = "EditorStack.OnboardingComposite"; //$NON-NLS-1$
 	private static final String ONBOARDING_IMAGE = "EditorStack.OnboardingImage"; //$NON-NLS-1$
 	private static final String ONBOARDING_TEXT = "EditorStack.OnboardingText"; //$NON-NLS-1$
+	private static final String ONBOARDING_AREA_CSS_CLASS = "OnboardingArea"; //$NON-NLS-1$
 
 	/**
 	 * Id of a a control.
@@ -194,8 +195,10 @@ public class StackRenderer extends LazyStackRenderer {
 	 * this threshold, the image is hidden.
 	 */
 	public static final int ONBOARDING_SHOW_IMAGE_HEIGHT_THRESHOLD = 450;
-	public static final int ONBOARDING_SMALL_IMAGE_MAX_HEIGHT = 250; // "small" cutoff
-	public static final int ONBOARDING_SMALL_IMAGE_REQUIRED_TOTAL = 314; // 256 + 32(top/bot) + 32(extra)
+	/** Images up to this height count as small. */
+	public static final int ONBOARDING_SMALL_IMAGE_MAX_HEIGHT = 250;
+	/** The height the onboarding area needs to show a small image. */
+	public static final int ONBOARDING_SMALL_IMAGE_HEIGHT_THRESHOLD = 282;
 
 	private MPerspective currentPerspectiveForOnboarding;
 
@@ -605,6 +608,9 @@ public class StackRenderer extends LazyStackRenderer {
 		// Ensure that it's a View part's menu or toolbar
 		MUIElement uiElement = (MUIElement) objElement;
 		MUIElement parent = modelService.getContainer(uiElement);
+		while (parent instanceof MMenu && !(parent instanceof MPopupMenu)) {
+			parent = modelService.getContainer(parent);
+		}
 		if (!(parent instanceof MPart)) {
 			return;
 		}
@@ -850,10 +856,11 @@ public class StackRenderer extends LazyStackRenderer {
 	}
 
 	private void createOnboardingControls(CTabFolder tabFolder) {
+		// no background of its own, so it inherits the folder's current one through the window's background mode
 		Composite onBoardingContainer = WidgetFactory.composite(SWT.NONE).data(ID, ONBOARDING_CONTAINER)
-				.layout(GridLayoutFactory.swtDefaults().create()).background(tabFolder.getBackground())
-				.create(tabFolder);
-		// CSS matches only the container, so its children must inherit its background
+				.layout(GridLayoutFactory.swtDefaults().create()).create(tabFolder);
+		// lets themes that style every composite exempt the area; INHERIT_FORCE serves themes styling only the container
+		WidgetElement.setCSSClass(onBoardingContainer, ONBOARDING_AREA_CSS_CLASS);
 		onBoardingContainer.setBackgroundMode(SWT.INHERIT_FORCE);
 
 		Composite onboardingComposite = WidgetFactory.composite(SWT.NONE).data(ID, ONBOARDING_COMPOSITE)
@@ -874,8 +881,6 @@ public class StackRenderer extends LazyStackRenderer {
 		WidgetFactory.label(SWT.NONE).foreground(color).supplyLayoutData(gridDataFactory::create)
 				.data(ID, ONBOARDING_TEXT).create(onboardingComposite);
 
-		// CTabFolder sends a resize event whenever its client area changes, also when
-		// the tab height or the renderer's trim changes
 		Consumer<ControlEvent> sizeUpdate = e -> setOnboardingControlSize(tabFolder, onBoardingContainer,
 				onboardingComposite, onboardingImage);
 		tabFolder.addControlListener(ControlListener.controlResizedAdapter(sizeUpdate));
@@ -905,11 +910,7 @@ public class StackRenderer extends LazyStackRenderer {
 			if (!compositeVisible) {
 				onBoarding.setVisible(true);
 			}
-			// The client area leaves out the tabs and the frame the folder's renderer
-			// draws, so the onboarding area does not cover them
-			Rectangle clientArea = tabFolder.getClientArea();
-			Rectangle bounds = new Rectangle(clientArea.x, clientArea.y, Math.max(0, clientArea.width),
-					Math.max(0, clientArea.height));
+			Rectangle bounds = computeOnboardingBounds(tabFolder);
 			if (!bounds.equals(onBoarding.getBounds())) {
 				onBoarding.setBounds(bounds);
 
@@ -919,6 +920,7 @@ public class StackRenderer extends LazyStackRenderer {
 					((GridData) onBoardingImage.getLayoutData()).exclude = !showImage;
 					onboardingComposite.getParent().layout(true);
 				}
+
 			}
 		} else {
 			if (compositeVisible) {
@@ -926,6 +928,16 @@ public class StackRenderer extends LazyStackRenderer {
 				onBoarding.setSize(0, 0);
 			}
 		}
+	}
+
+	/**
+	 * The client area leaves out the tabs and the frame the folder's renderer
+	 * draws, so the onboarding area placed in it does not cover them.
+	 */
+	private static Rectangle computeOnboardingBounds(CTabFolder tabFolder) {
+		Rectangle clientArea = tabFolder.getClientArea();
+		return new Rectangle(clientArea.x, clientArea.y, Math.max(0, clientArea.width),
+				Math.max(0, clientArea.height));
 	}
 
 	/**
@@ -942,13 +954,11 @@ public class StackRenderer extends LazyStackRenderer {
 	 * @return true if the image should be shown; false otherwise
 	 */
 	private static boolean shouldShowOnboardingImage(int contentHeight, int imageHeight) {
-	    if (imageHeight > 0 && imageHeight <= ONBOARDING_SMALL_IMAGE_MAX_HEIGHT) {
-	        // 314 total minus (top + bottom) = 314 - (30 + 2) = 282
-	        int required = ONBOARDING_SMALL_IMAGE_REQUIRED_TOTAL - (ONBOARDING_TOP_SPACING + ONBOARDING_SPACING);
-	        return contentHeight >= required;
-	    }
-	    // Larger images fall back to the original (higher) threshold
-	    return contentHeight >= ONBOARDING_SHOW_IMAGE_HEIGHT_THRESHOLD;
+		if (imageHeight > 0 && imageHeight <= ONBOARDING_SMALL_IMAGE_MAX_HEIGHT) {
+			return contentHeight >= ONBOARDING_SMALL_IMAGE_HEIGHT_THRESHOLD;
+		}
+		// Larger images fall back to the original (higher) threshold
+		return contentHeight >= ONBOARDING_SHOW_IMAGE_HEIGHT_THRESHOLD;
 	}
 
 	/**
@@ -967,7 +977,7 @@ public class StackRenderer extends LazyStackRenderer {
 		}
 		return img.getBounds().height;
 	}
- 
+
 	private boolean getMRUValue() {
 		return getMRUValueFromPreferences();
 	}

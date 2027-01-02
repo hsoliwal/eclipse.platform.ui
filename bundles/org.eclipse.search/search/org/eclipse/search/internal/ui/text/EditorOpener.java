@@ -15,6 +15,7 @@ package org.eclipse.search.internal.ui.text;
 
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.eclipse.swt.widgets.Display;
 
@@ -39,7 +40,9 @@ import org.eclipse.ui.IWorkbenchPage;
 import org.eclipse.ui.PartInitException;
 import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.ide.IDE;
+import org.eclipse.ui.ide.ResourceUtil;
 import org.eclipse.ui.part.FileEditorInput;
+import org.eclipse.ui.part.MultiPageEditorPart;
 
 import org.eclipse.ui.texteditor.ITextEditor;
 
@@ -56,9 +59,9 @@ public class EditorOpener {
 	public static final Object MARKER_JOB_FAMILY = new Object();
 
 	/**
-	 * Lets the marker requests run one after the other, so that at most one of them
-	 * waits for the workspace lock. Static, because openers can be created per
-	 * call.
+	 * Lets the marker jobs (creation and deletion) run one after the other, so that
+	 * at most one of them waits for the workspace lock. Static, because openers can
+	 * be created per call.
 	 */
 	private static final ISchedulingRule MARKER_RULE = new ISchedulingRule() {
 		@Override
@@ -76,9 +79,9 @@ public class EditorOpener {
 
 	/**
 	 * The latest request that goes through a temporary marker, shared by all
-	 * openers so that only the latest click counts; only accessed in the UI thread.
+	 * openers so that only the latest click counts.
 	 */
-	private static MarkerRequest fgMarkerRequest;
+	private static final AtomicReference<MarkerRequest> fgMarkerRequest = new AtomicReference<>();
 
 	public IEditorPart open(IWorkbenchPage wbPage, IFile file, boolean activate) throws PartInitException {
 		cancelMarkerRequest();
@@ -89,8 +92,9 @@ public class EditorOpener {
 	}
 
 	/**
-	 * Opens the file and selects the given range. For editors that neither are nor
-	 * adapt to {@link ITextEditor}, the range is selected asynchronously through a
+	 * Opens the file and selects the given range. Unless the editor is or adapts to
+	 * an {@link ITextEditor} (for a multi-page editor: the text editor of a page
+	 * that shows the file), the range is selected asynchronously through a
 	 * temporary marker, so that the UI thread does not wait for the workspace lock.
 	 */
 	public IEditorPart openAndSelect(IWorkbenchPage wbPage, IFile file, int offset, int length, boolean activate) throws PartInitException {
@@ -113,13 +117,65 @@ public class EditorOpener {
 		if (editor == null) {
 			return null;
 		}
-		ITextEditor textEditor = Adapters.adapt(editor, ITextEditor.class);
+
+		// Editors that are not an ITextEditor but adapt to one, or
+		// MultiPageEditorPart subclasses (e.g. FormEditor) with
+		// a text page for the file, get the range selected directly, so their
+		// own IGotoMarker is not called.
+		ITextEditor textEditor = findTextEditor(editor, file);
 		if (textEditor != null) {
 			textEditor.selectAndReveal(offset, length);
 		} else {
 			showWithMarker(wbPage, editor, file, offset, length);
 		}
 		return editor;
+	}
+
+	/**
+	 * Returns the text editor in which to select the match, or {@code null}. This
+	 * is the text editor the editor is or adapts to. For a multi-page editor, it is
+	 * the text editor it adapts to, if a page is or hosts it, otherwise the text
+	 * editor of a page that shows the file. That page gets activated.
+	 */
+	private static ITextEditor findTextEditor(IEditorPart editor, IFile file) {
+		ITextEditor textEditor = Adapters.adapt(editor, ITextEditor.class);
+		if (!(editor instanceof MultiPageEditorPart multiPage)) {
+			return textEditor;
+		}
+		// a multi-page editor adapts to the text editor of its active page, which may
+		// show another file. Only pages can be activated, so activate the page that is
+		// or hosts the adapted text editor.
+		if (textEditor != null && showsFile(textEditor, file)) {
+			for (IEditorPart page : multiPage.findEditors(textEditor.getEditorInput())) {
+				if (page == textEditor || Adapters.adapt(page, ITextEditor.class) == textEditor) {
+					activatePage(multiPage, page);
+					return textEditor;
+				}
+			}
+		}
+		for (IEditorPart page : multiPage.findEditors(new FileEditorInput(file))) {
+			ITextEditor pageTextEditor = Adapters.adapt(page, ITextEditor.class);
+			if (pageTextEditor != null) {
+				activatePage(multiPage, page);
+				return pageTextEditor;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Activates the page of the given editor, unless it is already active. Has no
+	 * effect if the editor is not a page of the multi-page editor.
+	 */
+	private static void activatePage(MultiPageEditorPart multiPage, IEditorPart page) {
+		if (multiPage.getSelectedPage() != page) {
+			multiPage.setActiveEditor(page);
+		}
+	}
+
+	private static boolean showsFile(ITextEditor textEditor, IFile file) {
+		IEditorInput input = textEditor.getEditorInput();
+		return input != null && file.equals(ResourceUtil.getFile(input));
 	}
 
 	private IEditorPart showWithoutReuse(IFile file, IWorkbenchPage wbPage, String editorID, boolean activate) throws PartInitException {
@@ -180,14 +236,17 @@ public class EditorOpener {
 
 	private void showWithMarker(IWorkbenchPage page, IEditorPart editor, IFile file, int offset, int length) {
 		MarkerRequest request = new MarkerRequest(page, editor, file, offset, length);
-		fgMarkerRequest = request;
+		MarkerRequest previous = fgMarkerRequest.getAndSet(request);
+		if (previous != null) {
+			previous.cancel();
+		}
 		request.schedule();
 	}
 
 	private static void cancelMarkerRequest() {
-		if (fgMarkerRequest != null) {
-			fgMarkerRequest.cancel();
-			fgMarkerRequest = null;
+		MarkerRequest request = fgMarkerRequest.getAndSet(null);
+		if (request != null) {
+			request.cancel();
 		}
 	}
 
@@ -195,7 +254,7 @@ public class EditorOpener {
 	 * Creates the temporary marker in the background, reveals it in the editor in
 	 * the UI thread and deletes it in the background again.
 	 */
-	private final class MarkerRequest extends Job {
+	private static final class MarkerRequest extends Job {
 
 		private final Display fDisplay;
 		private final IWorkbenchPage fPage;
@@ -246,10 +305,7 @@ public class EditorOpener {
 			}
 			try {
 				fDisplay.asyncExec(() -> {
-					boolean latest = isLatestRequest();
-					if (latest) {
-						fgMarkerRequest = null;
-					}
+					boolean latest = clearIfLatest();
 					try {
 						if (latest && isEditorStillShowingInput()) {
 							IDE.gotoMarker(fEditor, marker);
@@ -261,28 +317,16 @@ public class EditorOpener {
 			} catch (RuntimeException e) {
 				// display disposed in the meantime
 				deleteMarkerNow(marker);
+				clearIfLatest();
 			}
 			return Status.OK_STATUS;
 		}
 
-		/** Clears the latest request in the UI thread if it still is this one. */
-		private void clearIfLatest() {
-			if (fDisplay == null || fDisplay.isDisposed()) {
-				return;
-			}
-			try {
-				fDisplay.asyncExec(() -> {
-					if (isLatestRequest()) {
-						fgMarkerRequest = null;
-					}
-				});
-			} catch (RuntimeException e) {
-				// display disposed in the meantime
-			}
-		}
-
-		private boolean isLatestRequest() {
-			return fgMarkerRequest == this;
+		/**
+		 * Clears the latest request if it still is this one and tells whether it was.
+		 */
+		private boolean clearIfLatest() {
+			return fgMarkerRequest.compareAndSet(this, null);
 		}
 
 		private boolean isEditorStillShowingInput() {
@@ -321,6 +365,7 @@ public class EditorOpener {
 			}
 		};
 		deleteJob.setSystem(true);
+		deleteJob.setRule(MARKER_RULE);
 		deleteJob.schedule();
 	}
 

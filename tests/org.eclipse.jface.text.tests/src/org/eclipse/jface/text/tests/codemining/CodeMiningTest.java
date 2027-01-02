@@ -1046,12 +1046,7 @@ public class CodeMiningTest {
 					@Override
 					public CompletableFuture<List<? extends ICodeMining>> provideCodeMinings(ITextViewer viewer, IProgressMonitor monitor) {
 						try {
-							ICodeMining mining= new PlaceholderLineHeaderCodeMining(0, viewer.getDocument(), this) {
-
-								@Override
-								public String getPlaceholderLabel() {
-									return placeholderText;
-								}
+							ICodeMining mining= new PlaceholderLineHeaderCodeMining(0, viewer.getDocument(), this, placeholderText) {
 
 								@Override
 								protected CompletableFuture<Void> doResolve(ITextViewer theViewer, IProgressMonitor theMonitor) {

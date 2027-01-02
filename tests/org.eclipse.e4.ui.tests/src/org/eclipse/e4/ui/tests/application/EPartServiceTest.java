@@ -36,8 +36,8 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.eclipse.e4.core.contexts.IEclipseContext;
-import org.eclipse.e4.core.services.log.Logger;
 import org.eclipse.e4.core.services.events.IEventBroker;
+import org.eclipse.e4.core.services.log.Logger;
 import org.eclipse.e4.ui.di.Focus;
 import org.eclipse.e4.ui.internal.workbench.PartServiceImpl;
 import org.eclipse.e4.ui.internal.workbench.PartServiceSaveHandler;
@@ -56,6 +56,7 @@ import org.eclipse.e4.ui.model.application.ui.basic.MWindowElement;
 import org.eclipse.e4.ui.services.IServiceConstants;
 import org.eclipse.e4.ui.tests.model.test.util.TestException;
 import org.eclipse.e4.ui.tests.workbench.TargetedView;
+import org.eclipse.e4.ui.workbench.IPresentationEngine;
 import org.eclipse.e4.ui.workbench.UIEvents;
 import org.eclipse.e4.ui.workbench.modeling.EModelService;
 import org.eclipse.e4.ui.workbench.modeling.EPartService;
@@ -102,19 +103,10 @@ public class EPartServiceTest extends UITest {
 		windowContext.set(Logger.class, logger);
 		IEclipseContext originalA = f.partA().getContext();
 		IEclipseContext originalB = f.partB().getContext();
-		IEclipseContext contextA = mock(IEclipseContext.class, delegatesTo(originalA));
-		IEclipseContext contextB = mock(IEclipseContext.class, delegatesTo(originalB));
 		AtomicInteger branches = new AtomicInteger();
-		doAnswer(unused -> {
-			activateBranchWithIntermediatePart(windowContext, originalA, f.partB(), branches);
-			return null;
-		}).when(contextA).activateBranch();
-		doAnswer(unused -> {
-			activateBranchWithIntermediatePart(windowContext, originalB, f.partA(), branches);
-			return null;
-		}).when(contextB).activateBranch();
-		f.partA().setContext(contextA);
-		f.partB().setContext(contextB);
+		Runnable restore = installFocusCycle(f,
+				() -> activateBranchWithIntermediatePart(windowContext, originalA, f.partB(), branches),
+				() -> activateBranchWithIntermediatePart(windowContext, originalB, f.partA(), branches));
 		try {
 			f.service().activate(f.partB());
 			assertEquals(3, branches.get(), "Repeated injection must stop before the test's safety limit");
@@ -134,8 +126,7 @@ public class EPartServiceTest extends UITest {
 			assertEquals(f.partB(), windowContext.get(IServiceConstants.ACTIVE_PART));
 			verify(logger, atLeast(1)).warn(any(Throwable.class), any(String.class));
 		} finally {
-			f.partA().setContext(originalA);
-			f.partB().setContext(originalB);
+			restore.run();
 			windowContext.remove(IServiceConstants.ACTIVE_PART);
 			windowContext.remove(Logger.class);
 			assertEquals(originalLogger, windowContext.get(Logger.class));
@@ -164,22 +155,8 @@ public class EPartServiceTest extends UITest {
 		Logger logger = mock(Logger.class);
 		windowContext.set(Logger.class, logger);
 		IEclipseContext originalA = f.partA().getContext();
-		IEclipseContext originalB = f.partB().getContext();
-		IEclipseContext contextA = mock(IEclipseContext.class, delegatesTo(originalA));
-		IEclipseContext contextB = mock(IEclipseContext.class, delegatesTo(originalB));
 		AtomicInteger branches = new AtomicInteger();
-		// activating one part's branch passes through the other part's branch first, so
-		// the context reports the other part as an intermediate ACTIVE_PART
-		doAnswer(unused -> {
-			activateBranchThrough(originalB, originalA, branches);
-			return null;
-		}).when(contextA).activateBranch();
-		doAnswer(unused -> {
-			activateBranchThrough(originalA, originalB, branches);
-			return null;
-		}).when(contextB).activateBranch();
-		f.partA().setContext(contextA);
-		f.partB().setContext(contextB);
+		Runnable restore = installContextFocusCycle(f, branches);
 		List<String> notifications = new ArrayList<>();
 		IPartListener listener = new PartListener() {
 			@Override
@@ -218,8 +195,7 @@ public class EPartServiceTest extends UITest {
 					notifications.subList(notifications.size() - 2, notifications.size()), notifications.toString());
 		} finally {
 			f.service().removePartListener(listener);
-			f.partA().setContext(originalA);
-			f.partB().setContext(originalB);
+			restore.run();
 			windowContext.remove(Logger.class);
 		}
 	}
@@ -235,29 +211,45 @@ public class EPartServiceTest extends UITest {
 	}
 
 	/**
-	 * Makes activating the branch of partA pass through the branch of partB and vice
-	 * versa, so the context reports the other part as an intermediate ACTIVE_PART.
-	 *
-	 * @return restores the original part contexts
+	 * Changes context branches during focus delivery, after the showing-part guard
+	 * has ended. This keeps testing the recursive-injection safety net rather than
+	 * the earlier suppression of context echoes during tab/branch activation.
 	 */
-	private static Runnable installContextBranchCycle(ActivationFixture f, AtomicInteger branches) {
-		IEclipseContext originalA = f.partA().getContext();
-		IEclipseContext originalB = f.partB().getContext();
-		IEclipseContext contextA = mock(IEclipseContext.class, delegatesTo(originalA));
-		IEclipseContext contextB = mock(IEclipseContext.class, delegatesTo(originalB));
+	private static Runnable installContextFocusCycle(ActivationFixture f, AtomicInteger branches) {
+		IEclipseContext contextA = f.partA().getContext();
+		IEclipseContext contextB = f.partB().getContext();
+		return installFocusCycle(f, () -> activateBranchThrough(contextB, contextA, branches),
+				() -> activateBranchThrough(contextA, contextB, branches));
+	}
+
+	private static Runnable installFocusCycle(ActivationFixture f, Runnable focusA, Runnable focusB) {
+		IEclipseContext contextA = f.partA().getContext();
+		IEclipseContext contextB = f.partB().getContext();
+		IPresentationEngine localEngineA = contextA.getLocal(IPresentationEngine.class);
+		IPresentationEngine localEngineB = contextB.getLocal(IPresentationEngine.class);
+		IPresentationEngine engineA = mock(IPresentationEngine.class, delegatesTo(contextA.get(IPresentationEngine.class)));
+		IPresentationEngine engineB = mock(IPresentationEngine.class, delegatesTo(contextB.get(IPresentationEngine.class)));
 		doAnswer(unused -> {
-			activateBranchThrough(originalB, originalA, branches);
+			focusA.run();
 			return null;
-		}).when(contextA).activateBranch();
+		}).when(engineA).focusGui(f.partA());
 		doAnswer(unused -> {
-			activateBranchThrough(originalA, originalB, branches);
+			focusB.run();
 			return null;
-		}).when(contextB).activateBranch();
-		f.partA().setContext(contextA);
-		f.partB().setContext(contextB);
+		}).when(engineB).focusGui(f.partB());
+		contextA.set(IPresentationEngine.class, engineA);
+		contextB.set(IPresentationEngine.class, engineB);
 		return () -> {
-			f.partA().setContext(originalA);
-			f.partB().setContext(originalB);
+			if (localEngineA == null) {
+				contextA.remove(IPresentationEngine.class);
+			} else {
+				contextA.set(IPresentationEngine.class, localEngineA);
+			}
+			if (localEngineB == null) {
+				contextB.remove(IPresentationEngine.class);
+			} else {
+				contextB.set(IPresentationEngine.class, localEngineB);
+			}
 		};
 	}
 
@@ -270,7 +262,7 @@ public class EPartServiceTest extends UITest {
 		IEclipseContext originalA = f.partA().getContext();
 		IEclipseContext contextC = f.partC().getContext();
 		AtomicInteger branches = new AtomicInteger();
-		Runnable restore = installContextBranchCycle(f, branches);
+		Runnable restore = installContextFocusCycle(f, branches);
 		AtomicBoolean partBDeactivated = new AtomicBoolean();
 		AtomicBoolean armed = new AtomicBoolean(true);
 		IPartListener listener = new PartListener() {
@@ -313,7 +305,7 @@ public class EPartServiceTest extends UITest {
 		windowContext.set(Logger.class, mock(Logger.class));
 		IEclipseContext originalA = f.partA().getContext();
 		AtomicInteger branches = new AtomicInteger();
-		Runnable restore = installContextBranchCycle(f, branches);
+		Runnable restore = installContextFocusCycle(f, branches);
 		AtomicBoolean armed = new AtomicBoolean(true);
 		IPartListener listener = new PartListener() {
 			@Override
@@ -1705,6 +1697,117 @@ public class EPartServiceTest extends UITest {
 		assertEquals(List.of(partB), partListener.getActivatedParts());
 		assertEquals(partB, partService.getActivePart());
 		assertEquals(partB, window.getContext().get(IServiceConstants.ACTIVE_PART));
+	}
+
+	@Test
+	public void testActivate_ListenerActivatesOtherPartOnDeactivation() {
+		createApplication("partA", "partB", "partC");
+		MWindow window = application.getChildren().get(0);
+		MPartStack partStack = (MPartStack) window.getChildren().get(0);
+		MPart partA = (MPart) partStack.getChildren().get(0);
+		MPart partB = (MPart) partStack.getChildren().get(1);
+		MPart partC = (MPart) partStack.getChildren().get(2);
+		getEngine().createGui(window);
+
+		EPartService partService = window.getContext().get(EPartService.class);
+		partService.activate(partC);
+		PartListener partListener = new PartListener() {
+			@Override
+			public void partDeactivated(MPart part) {
+				super.partDeactivated(part);
+				if (part == partC) {
+					partService.activate(partB);
+				}
+			}
+		};
+		partService.addPartListener(partListener);
+
+		partService.activate(partA);
+
+		// the superseded activation of partA must not select its tab over partB
+		assertEquals(partB, partService.getActivePart());
+		assertEquals(partB, partStack.getSelectedElement());
+		assertEquals(List.of(partB), partListener.getActivatedParts());
+	}
+
+	@Test
+	public void testActivate_FocusMethodActivatesOtherPart() {
+		createApplication("partA", "partB", "partC");
+		MWindow window = application.getChildren().get(0);
+		MPartStack partStack = (MPartStack) window.getChildren().get(0);
+		MPart partA = (MPart) partStack.getChildren().get(0);
+		MPart partB = (MPart) partStack.getChildren().get(1);
+		MPart partC = (MPart) partStack.getChildren().get(2);
+		getEngine().createGui(window);
+
+		EPartService partService = window.getContext().get(EPartService.class);
+		partService.activate(partC);
+		partA.setObject(new FocusRedirect(partService, partB));
+		PartListener partListener = new PartListener();
+		partService.addPartListener(partListener);
+
+		partService.activate(partA);
+
+		// partB was activated while partA took the focus, so partA must not be announced after it
+		assertEquals(List.of(partB), partListener.getActivatedParts());
+		assertEquals(partB, partService.getActivePart());
+	}
+
+	public static class FocusRedirect {
+		private final EPartService partService;
+		private final MPart target;
+		private boolean armed = true;
+
+		FocusRedirect(EPartService partService, MPart target) {
+			this.partService = partService;
+			this.target = target;
+		}
+
+		@Focus
+		void focus() {
+			if (armed) {
+				armed = false;
+				partService.activate(target);
+			}
+		}
+	}
+
+	@Test
+	public void testActivate_RedirectWhileReactivatingWindowDeactivatesAnnouncedPart() {
+		createApplication(2, new String[][] { { "partA", "partB" }, { "partC" } });
+		MWindow window1 = application.getChildren().get(0);
+		MWindow window2 = application.getChildren().get(1);
+		MPartStack partStack = (MPartStack) window1.getChildren().get(0);
+		MPart partA = (MPart) partStack.getChildren().get(0);
+		MPart partB = (MPart) partStack.getChildren().get(1);
+		MPart partC = (MPart) ((MPartStack) window2.getChildren().get(0)).getChildren().get(0);
+		getEngine().createGui(window1);
+		getEngine().createGui(window2);
+
+		EPartService partService1 = window1.getContext().get(EPartService.class);
+		EPartService partService2 = window2.getContext().get(EPartService.class);
+		partService1.activate(partA);
+		partService2.activate(partC);
+		PartListener partListener = new PartListener();
+		partService1.addPartListener(partListener);
+
+		// reselecting window1 for the already announced partA redirects to partB
+		IEventBroker broker = window1.getContext().get(IEventBroker.class);
+		EventHandler handler = event -> {
+			if (event.getProperty(UIEvents.EventTags.NEW_VALUE) == window1) {
+				partService1.activate(partB);
+			}
+		};
+		broker.subscribe(UIEvents.ElementContainer.TOPIC_SELECTEDELEMENT, handler);
+		try {
+			partService1.activate(partA);
+		} finally {
+			broker.unsubscribe(handler);
+		}
+
+		assertEquals(List.of(partB), partListener.getActivatedParts());
+		assertEquals(List.of(partA), partListener.getDeactivatedParts());
+		assertEquals(partB, partService1.getActivePart());
 	}
 
 	@Test

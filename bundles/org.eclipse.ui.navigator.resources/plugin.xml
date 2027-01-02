@@ -241,7 +241,7 @@
               id="org.eclipse.ui.navigator.resources.ResourceMgmtActions">
            <enablement>
 				<!-- Always enabled so mixed selections work; fillContextMenu() decides the entries -->
-				<or/>
+				<instanceof value="java.lang.Object"/>
            </enablement>
         </actionProvider>
 
