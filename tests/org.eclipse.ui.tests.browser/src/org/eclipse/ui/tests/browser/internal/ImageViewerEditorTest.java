@@ -13,7 +13,6 @@
  *******************************************************************************/
 package org.eclipse.ui.tests.browser.internal;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -49,7 +48,7 @@ import org.junit.jupiter.api.Test;
  */
 public class ImageViewerEditorTest {
 
- private static final long TIMEOUT_MILLIS = 20_000;
+	private static final long TIMEOUT_MILLIS = 20_000;
 
 	private IWorkbenchPage page;
 	private Path file;
@@ -107,15 +106,13 @@ public class ImageViewerEditorTest {
 	}
 
 	@Test
-	public void testInputWithNullPathShowsErrorPart() throws Exception {
-		// init() rejects the input: the workbench shows its error part instead
-		IEditorPart editor = page.openEditor(new PathInput(null), ImageViewerEditor.IMAGE_VIEWER_EDITOR_ID);
-		try {
-			assertEquals("org.eclipse.ui.internal.ErrorEditorPart", editor.getClass().getName());
-		} finally {
-			// the error part has a different input, so tearDown() cannot find it
-			page.closeEditor(editor, false);
-		}
+	public void testInputWithNullPathKeepsImageViewer() throws Exception {
+		// init() accepts the input; the loading job finds the null path and shows a
+		// message
+		input = new PathInput(null);
+		openInputAndWaitForLoading();
+
+		assertInstanceOf(ImageViewerEditor.class, page.findEditor(input));
 	}
 
 	@Test
@@ -144,6 +141,11 @@ public class ImageViewerEditorTest {
 	 */
 	private void openAndWaitForLoading() throws Exception {
 		input = new PathInput(IPath.fromOSString(file.toString()));
+		openInputAndWaitForLoading();
+	}
+
+	/** Same as above, for the already prepared {@code input}. */
+	private void openInputAndWaitForLoading() throws Exception {
 		page.openEditor(input, ImageViewerEditor.IMAGE_VIEWER_EDITOR_ID);
 
 		Display display = Display.getCurrent();

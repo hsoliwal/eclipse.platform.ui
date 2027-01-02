@@ -15,10 +15,10 @@
 package org.eclipse.ui.tests.dialogs;
 
 import static org.eclipse.ui.PlatformUI.getWorkbench;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.HeadlessException;
 import java.awt.Toolkit;
@@ -27,6 +27,7 @@ import java.awt.datatransfer.UnsupportedFlavorException;
 import java.io.IOException;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 import org.eclipse.core.resources.IProject;
@@ -59,20 +60,30 @@ import org.eclipse.ui.internal.intro.IIntroConstants;
 import org.eclipse.ui.internal.wizards.datatransfer.WizardProjectsImportPage;
 import org.eclipse.ui.internal.wizards.datatransfer.WizardProjectsImportPage.ProjectRecord;
 import org.eclipse.ui.tests.TestPlugin;
-import org.eclipse.ui.tests.harness.util.CloseTestWindowsRule;
+import org.eclipse.ui.tests.harness.util.CloseTestWindowsExtension;
 import org.eclipse.ui.tests.harness.util.DialogCheck;
 import org.eclipse.ui.tests.harness.util.EmptyPerspective;
 import org.eclipse.ui.tests.harness.util.FileUtil;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
+@ExtendWith(CloseTestWindowsExtension.class)
 public class ResourcePathCopyTest {
 
 	private static final String DATA_PATH_PREFIX = "data/org.eclipse.datatransferArchives/";
 	private static final String ARCHIVE_JAVA_PROJECT = "helloworld";
 
-	@Rule
-	public final CloseTestWindowsRule closeTestWindows = new CloseTestWindowsRule();
+	private final List<Shell> openedShells = new ArrayList<>();
+
+	@AfterEach
+	public void tearDown() throws CoreException {
+		// Disposes the wizard and property dialogs as well, they are child shells
+		openedShells.forEach(Shell::dispose);
+		for (IProject project : ResourcesPlugin.getWorkspace().getRoot().getProjects()) {
+			FileUtil.deleteProject(project);
+		}
+	}
 
 	@Test
 	public void testPathCopy() throws CoreException, IOException, HeadlessException, UnsupportedFlavorException {
@@ -93,20 +104,20 @@ public class ResourcePathCopyTest {
 			assertFalse(selectedProject.hasConflicts());
 			projectNames.add(selectedProject.getProjectName());
 		}
-		assertTrue("Not all projects were found correctly in zip", projectNames.containsAll(projects));
+		assertTrue(projectNames.containsAll(projects), "Not all projects were found correctly in zip");
 
 		CheckboxTreeViewer projectsList = wizardProjectsImportPage.getProjectsList();
 		projectsList.setCheckedElements(selectedProjects);
 		wizardProjectsImportPage.createProjects();
 
 		workspaceProjects = root.getProjects();
-		assertEquals("Incorrect Number of projects imported", 1, workspaceProjects.length);
+		assertEquals(1, workspaceProjects.length, "Incorrect Number of projects imported");
 
 		IWorkbenchPage page = getWorkbench().showPerspective(EmptyPerspective.PERSP_ID,
 				getWorkbench().getActiveWorkbenchWindow());
 		page.hideView(page.findView(IIntroConstants.INTRO_VIEW_ID));
 		IViewPart navigator = page.showView(IPageLayout.ID_PROJECT_EXPLORER);
-		assertNotNull("failed to open project explorer", navigator);
+		assertNotNull(navigator, "failed to open project explorer");
 
 		// for project selection
 		IWorkbenchPage activePage = getWorkbench().getActiveWorkbenchWindow().getActivePage();
@@ -184,7 +195,9 @@ public class ResourcePathCopyTest {
 	}
 
 	private Shell getShell() {
-		return DialogCheck.getShell();
+		Shell shell = DialogCheck.getShell();
+		openedShells.add(shell);
+		return shell;
 	}
 
 }

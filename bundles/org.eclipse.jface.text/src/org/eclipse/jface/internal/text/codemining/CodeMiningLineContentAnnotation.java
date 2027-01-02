@@ -170,8 +170,10 @@ public class CodeMiningLineContentAnnotation extends LineContentAnnotation imple
 		for (ICodeMining mining : fMinings) {
 			if (!mining.isResolved()) {
 				// one of mining is not resolved, resolve it and then redraw the annotation.
-				mining.resolve(getViewer(), fMonitor).thenRunAsync(() -> {
-					this.redraw();
+				mining.resolve(getViewer(), fMonitor).whenCompleteAsync((result, error) -> {
+					if (error == null || CodeMiningManager.hasPlaceholder(mining)) {
+						this.redraw();
+					}
 				});
 				return;
 			}
@@ -201,5 +203,10 @@ public class CodeMiningLineContentAnnotation extends LineContentAnnotation imple
 	@Override
 	public List<ICodeMining> getMinings() {
 		return fMinings;
+	}
+
+	final ICodeMining[] getCachedMinings() {
+		ICodeMining[] cached= fResolvedMinings;
+		return cached == null ? new ICodeMining[0] : cached.clone();
 	}
 }

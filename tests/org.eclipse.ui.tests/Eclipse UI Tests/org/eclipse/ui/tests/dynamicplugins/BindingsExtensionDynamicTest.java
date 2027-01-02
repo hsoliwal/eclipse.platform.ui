@@ -13,8 +13,10 @@
  *******************************************************************************/
 package org.eclipse.ui.tests.dynamicplugins;
 
-import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.eclipse.core.commands.common.NotDefinedException;
 import org.eclipse.jface.bindings.Binding;
@@ -26,8 +28,8 @@ import org.eclipse.jface.contexts.IContextIds;
 import org.eclipse.ui.IWorkbenchCommandConstants;
 import org.eclipse.ui.internal.registry.IWorkbenchRegistryConstants;
 import org.eclipse.ui.keys.IBindingService;
-import org.junit.Ignore;
-import org.junit.Test;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 
 /**
  * Tests whether the "org.eclipse.ui.bindings" extension point can be added and
@@ -35,7 +37,7 @@ import org.junit.Test;
  *
  * @since 3.1.1
  */
-@Ignore("Bug 405296")
+@Disabled("Bug 405296")
 public final class BindingsExtensionDynamicTest extends DynamicTestCase {
 
 	/**
@@ -106,7 +108,7 @@ public final class BindingsExtensionDynamicTest extends DynamicTestCase {
 				}
 			}
 		}
-		assertTrue(!found);
+		assertFalse(found);
 		Scheme scheme1 = bindingService.getScheme("monkey");
 		assertThrows(NotDefinedException.class, () -> scheme1.getName());
 
@@ -135,7 +137,7 @@ public final class BindingsExtensionDynamicTest extends DynamicTestCase {
 		}
 		assertTrue(found);
 		Scheme scheme2 = bindingService.getScheme("monkey");
-		assertTrue("Monkey".equals(scheme2.getName()));
+		assertEquals("Monkey", scheme2.getName());
 
 		removeBundle();
 
@@ -160,7 +162,7 @@ public final class BindingsExtensionDynamicTest extends DynamicTestCase {
 				}
 			}
 		}
-		assertTrue(!found);
+		assertFalse(found);
 		Scheme scheme3 = bindingService.getScheme("monkey");
 		assertThrows(NotDefinedException.class, () -> scheme3.getName());
 	}

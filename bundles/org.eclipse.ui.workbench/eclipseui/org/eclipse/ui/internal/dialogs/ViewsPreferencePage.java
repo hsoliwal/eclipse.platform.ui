@@ -87,6 +87,7 @@ import org.eclipse.ui.IWorkbench;
 import org.eclipse.ui.IWorkbenchPreferenceConstants;
 import org.eclipse.ui.IWorkbenchPreferencePage;
 import org.eclipse.ui.PlatformUI;
+import org.eclipse.ui.internal.IPreferenceConstants;
 import org.eclipse.ui.internal.IWorkbenchHelpContextIds;
 import org.eclipse.ui.internal.WorkbenchMessages;
 import org.eclipse.ui.internal.WorkbenchPlugin;
@@ -144,6 +145,8 @@ public class ViewsPreferencePage extends PreferencePage implements IWorkbenchPre
 	private Button showDirtyIndicatorForTabs;
 
 	private Button detachedWindowsTopLevel;
+
+	private final IconPacksSelectionArea iconPacksSelection = new IconPacksSelectionArea();
 
 	@Override
 	protected Control createContents(Composite parent) {
@@ -337,6 +340,10 @@ public class ViewsPreferencePage extends PreferencePage implements IWorkbenchPre
 	}
 
 	private void createThemeIndependentComposits(Composite comp) {
+		if (iconPacksSelection.createContents(comp)) {
+			// keeps the colored labels option below, which has no heading, apart from the area
+			createLabel(comp, ""); //$NON-NLS-1$
+		}
 		createColoredLabelsPref(comp);
 		createEnableMruPref(comp);
 		createShowDirtyIndicatorForTabs(comp);
@@ -628,9 +635,15 @@ public class ViewsPreferencePage extends PreferencePage implements IWorkbenchPre
 			}
 
 			if (appearanceChanged || colorsAndFontsThemeChanged) {
-				showRestartDialog = true;
-				restartDialogTitle = WorkbenchMessages.ThemeChangeWarningTitle;
-				restartDialogMessage = WorkbenchMessages.ThemeChangeWarningText;
+				if (PrefUtil.getInternalPreferenceStore()
+						.getBoolean(IPreferenceConstants.PROMPT_RESTART_ON_THEME_CHANGE)) {
+					showRestartDialog = true;
+					restartDialogTitle = WorkbenchMessages.ThemeChangeWarningTitle;
+					restartDialogMessage = WorkbenchMessages.ThemeChangeWarningText;
+				} else if (changedTheme != null) {
+					// Without the dialog its "use as default" checkbox keeps its preset
+					DefaultThemePreference.set(changedTheme);
+				}
 			}
 		}
 		if (applyThemeSettings) {
@@ -646,6 +659,11 @@ public class ViewsPreferencePage extends PreferencePage implements IWorkbenchPre
 			showRestartDialog = true;
 			restartDialogTitle = WorkbenchMessages.ThemeChangeWarningTitle;
 			restartDialogMessage = WorkbenchMessages.ThemeChangeWarningText;
+		}
+		if (iconPacksSelection.performOk()) {
+			showRestartDialog = true;
+			restartDialogTitle = WorkbenchMessages.IconPacksPreference_restartTitle;
+			restartDialogMessage = WorkbenchMessages.IconPacksPreference_restartMessage;
 		}
 		if (isRescaleAtRuntimeChanged) {
 			showRestartDialog = true;
@@ -745,6 +763,7 @@ public class ViewsPreferencePage extends PreferencePage implements IWorkbenchPre
 					configurationStore.getDefaultBoolean(IWorkbenchPreferenceConstants.RESCALING_AT_RUNTIME));
 		}
 		enableMru.setSelection(defaultPrefs.getBoolean(StackRenderer.MRU_KEY_DEFAULT, StackRenderer.MRU_DEFAULT));
+		iconPacksSelection.performDefaults();
 		super.performDefaults();
 	}
 

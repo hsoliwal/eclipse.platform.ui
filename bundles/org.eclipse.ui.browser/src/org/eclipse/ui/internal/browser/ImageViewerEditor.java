@@ -56,16 +56,16 @@ import org.eclipse.ui.part.EditorPart;
 public class ImageViewerEditor extends EditorPart {
 	public static final String IMAGE_VIEWER_EDITOR_ID = "org.eclipse.ui.browser.imageViewer"; //$NON-NLS-1$
 
-	private IPath path;
+	private IPathEditorInput pathInput;
 	private ImageZoomCanvas canvas;
 	private Job loadJob;
 
 	@Override
 	public void init(IEditorSite site, IEditorInput input) throws PartInitException {
-		IPathEditorInput pathInput = input instanceof IPathEditorInput pei ? pei
-				: Adapters.adapt(input, IPathEditorInput.class);
-		path = pathInput != null ? pathInput.getPath() : null;
-		if (path == null) {
+		// getPath() may fetch a non-local file into a local cache, so it is called in
+		// the background job and not here in the UI thread.
+		pathInput = input instanceof IPathEditorInput pei ? pei : Adapters.adapt(input, IPathEditorInput.class);
+		if (pathInput == null) {
 			throw new PartInitException(NLS.bind(Messages.errorInvalidImageInput, input.getName()));
 		}
 		setSite(site);
@@ -81,6 +81,7 @@ public class ImageViewerEditor extends EditorPart {
 		Display display = parent.getDisplay();
 		IWorkbenchPage page = getSite().getPage();
 		IEditorInput input = getEditorInput();
+		canvas.setAnimationFailureHandler(e -> showFailure(e, page, input));
 		if (isSvg(input.getName())) {
 			// not directly: the editor is still being opened
 			display.asyncExec(() -> reopenInBrowser(page, input));
@@ -89,9 +90,18 @@ public class ImageViewerEditor extends EditorPart {
 		loadJob = Job.createSystem(NLS.bind(Messages.imageViewerLoading, input.getName()), monitor -> {
 			Runnable result;
 			try {
-				ImageLoader loader = new ImageLoader();
-				ImageData[] data = loader.load(path.toOSString());
-				result = () -> showImage(loader, data, page, input);
+				IPath path = pathInput.getPath();
+				if (path == null) {
+					result = () -> {
+						if (!canvas.isDisposed()) {
+							canvas.setMessage(NLS.bind(Messages.errorInvalidImageInput, input.getName()));
+						}
+					};
+				} else {
+					ImageLoader loader = new ImageLoader();
+					ImageData[] data = loader.load(path.toOSString());
+					result = () -> showImage(loader, data, page, input);
+				}
 			} catch (RuntimeException | SWTError | OutOfMemoryError e) {
 				result = () -> showFailure(e, page, input);
 			}
@@ -147,6 +157,8 @@ public class ImageViewerEditor extends EditorPart {
 			return;
 		}
 		try {
+			// Known limitation: the browser opens in the active editor stack, which may
+			// differ from this one. Preserving it needs the E4 model API.
 			// MATCH_ID is needed: with MATCH_INPUT alone this editor would be found
 			// and activated again instead of opening the browser editor.
 			IEditorPart opened = page.openEditor(input, WebBrowserEditor.WEB_BROWSER_EDITOR_ID,
@@ -160,11 +172,15 @@ public class ImageViewerEditor extends EditorPart {
 				if (opened != null) {
 					page.closeEditor(opened, false);
 				}
-				canvas.setMessage(NLS.bind(Messages.errorImageNotShown, input.getName()));
+				if (canvas != null && !canvas.isDisposed()) {
+					canvas.setMessage(NLS.bind(Messages.errorImageNotShown, input.getName()));
+				}
 			}
 		} catch (PartInitException e) {
 			Trace.trace(Trace.SEVERE, "Error opening " + input.getName() + " in the browser", e); //$NON-NLS-1$ //$NON-NLS-2$
-			canvas.setMessage(NLS.bind(Messages.errorImageNotShown, input.getName()));
+			if (canvas != null && !canvas.isDisposed()) {
+				canvas.setMessage(NLS.bind(Messages.errorImageNotShown, input.getName()));
+			}
 		}
 	}
 

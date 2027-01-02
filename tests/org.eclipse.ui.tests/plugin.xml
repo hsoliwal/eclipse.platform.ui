@@ -1484,11 +1484,12 @@
                label="anyText"
                class="org.eclipse.ui.tests.api.MockActionDelegate"
                menubarPath="org.eclipse.ui.tests.internal.TextSelectionMenu/group1"
-               enablesFor="1"
                id="org.eclipse.ui.tests.internal.as_1">
-            <selection
-                  class="org.eclipse.jface.text.ITextSelection">
-            </selection>
+            <enablement>
+               <objectClass
+                     name="org.eclipse.jface.text.ITextSelection">
+               </objectClass>
+            </enablement>
          </action>
          <action
                label="emptyText"
@@ -4999,6 +5000,16 @@
         commandId="org.eclipse.ui.tests.commands.pojoHandler"
         class="org.eclipse.ui.tests.commands.PojoHandler">
    </handler>
+ </extension>
+
+ <extension
+       point="org.eclipse.e4.ui.iconpacks.iconPacks">
+    <iconPack
+          description="Icon pack of the UI tests"
+          id="org.eclipse.ui.tests.iconpack"
+          mapping="data/iconpacks/test.properties"
+          name="Test Icon Pack">
+    </iconPack>
  </extension>
 
 </plugin>

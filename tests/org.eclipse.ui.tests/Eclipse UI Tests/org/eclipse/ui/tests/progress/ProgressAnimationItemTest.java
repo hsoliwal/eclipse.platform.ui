@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2015, 2017 Tasktop Technologies and others.
+ * Copyright (c) 2015, 2026 Tasktop Technologies and others.
  *
  * This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License 2.0
@@ -14,20 +14,23 @@
  *******************************************************************************/
 package org.eclipse.ui.tests.progress;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.IStatus;
 import org.eclipse.core.runtime.Status;
+import org.eclipse.core.runtime.jobs.IJobChangeListener;
 import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.accessibility.Accessible;
@@ -46,16 +49,16 @@ import org.eclipse.ui.internal.progress.ProgressAnimationItem;
 import org.eclipse.ui.internal.progress.ProgressManager;
 import org.eclipse.ui.internal.progress.ProgressRegion;
 import org.eclipse.ui.progress.IProgressConstants;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 public class ProgressAnimationItemTest {
 
 	private Shell shell;
 	private ProgressAnimationItem animationItem;
 
-	@Before
+	@BeforeEach
 	public void setUp() {
 		Display display = PlatformUI.getWorkbench().getDisplay();
 		shell = new Shell(display);
@@ -66,7 +69,7 @@ public class ProgressAnimationItemTest {
 		animationItem = createProgressAnimationItem(composite);
 	}
 
-	@After
+	@AfterEach
 	public void tearDown() {
 		FinishedJobs.getInstance().clearAll();
 		shell.dispose();
@@ -146,11 +149,17 @@ public class ProgressAnimationItemTest {
 				return Status.OK_STATUS;
 			}
 		};
+		// join() may return as soon as the job is NONE, before the done listeners
+		// have run, including ProgressManager's, which removes the job. Listeners
+		// on the job itself are notified after the global ones, so wait for them.
+		CountDownLatch bothRunsDone = new CountDownLatch(2);
+		job.addJobChangeListener(IJobChangeListener.onDone(unused -> bothRunsDone.countDown()));
 
 		try {
 			job.schedule();
 			job.join();
 			job.join();
+			assertTrue(bothRunsDone.await(5, TimeUnit.SECONDS), "job did not finish both runs in time");
 
 			JobInfo[] jobInfos = ProgressManager.getInstance().getJobInfos(false);
 			assertTrue(contains.get());

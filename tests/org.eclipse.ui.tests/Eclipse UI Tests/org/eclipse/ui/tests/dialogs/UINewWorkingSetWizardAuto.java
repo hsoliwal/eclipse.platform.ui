@@ -14,11 +14,13 @@
 package org.eclipse.ui.tests.dialogs;
 
 import static org.eclipse.ui.PlatformUI.getWorkbench;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 
@@ -41,7 +43,7 @@ import org.eclipse.ui.internal.registry.WorkingSetDescriptor;
 import org.eclipse.ui.internal.registry.WorkingSetRegistry;
 import org.eclipse.ui.tests.harness.util.ArrayUtil;
 import org.eclipse.ui.tests.harness.util.DialogCheck;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /**
  * Tests the WorkingSetNewWizard.
@@ -134,12 +136,12 @@ public class UINewWorkingSetWizardAuto extends UIWorkingSetWizardsAuto<IWorkingS
 			getWizardDialog().showPage(getWizard().getNextPage(page));
 		}
 		page = getWizardDialog().getCurrentPage();
-		assertTrue(page instanceof IWorkingSetPage);
+		assertInstanceOf(IWorkingSetPage.class, page);
 
 		/*
 		 * Verify that correct working set edit page is displayed
 		 */
-		assertTrue(page.getClass() == defaultEditPage.getClass());
+		assertSame(defaultEditPage.getClass(), page.getClass());
 		/*
 		 * Test initial page state
 		 */

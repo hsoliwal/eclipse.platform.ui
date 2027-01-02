@@ -55,6 +55,11 @@ public abstract class AbstractCodeMining implements ICodeMining {
 	private String label;
 
 	/**
+	 * The placeholder label of the code mining.
+	 */
+	private volatile String placeholderLabel;
+
+	/**
 	 * The action to execute when mining is clicked and null otherwise.
 	 */
 	private final Consumer<MouseEvent> action;
@@ -94,6 +99,25 @@ public abstract class AbstractCodeMining implements ICodeMining {
 	 */
 	public void setLabel(String label) {
 		this.label= label;
+	}
+
+	@Override
+	public final String getPlaceholderLabel() {
+		return placeholderLabel;
+	}
+
+	/**
+	 * Set the placeholder label.
+	 * <p>
+	 * If a non-empty value is set, subclasses must adhere to the contract described in
+	 * {@link #getPlaceholderLabel()}.
+	 *
+	 * @param placeholderLabel The placeholder label.
+	 *
+	 * @since 3.33
+	 */
+	public final void setPlaceholderLabel(String placeholderLabel) {
+		this.placeholderLabel= placeholderLabel;
 	}
 
 	@Override
@@ -155,18 +179,17 @@ public abstract class AbstractCodeMining implements ICodeMining {
 	}
 
 	/**
-	 * Returns the label, unless the label is {@code null} and {@code this} is an unresolved
-	 * {@link IPlaceholderCodeMining}, then the {@link IPlaceholderCodeMining#getPlaceholderLabel()
-	 * placeholder} is returned.
+	 * Returns the label, unless the label is {@code null} and {@code this} is not resolved, then
+	 * the {@link #getPlaceholderLabel() placeholder} is returned.
 	 *
-	 * @since 3.32
+	 * @since 3.33
 	 * @return The label, or the placeholder if {@code null} and not resolved
 	 */
 	protected final String getLabelOrPlaceholder() {
 		String title= getLabel();
 
-		if (title == null && this instanceof IPlaceholderCodeMining placeHolderMining && !isResolved()) {
-			return placeHolderMining.getPlaceholderLabel();
+		if (title == null && !isResolved()) {
+			return getPlaceholderLabel();
 		}
 
 		return title;

@@ -14,10 +14,11 @@
 
 package org.eclipse.ui.tests.commands;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.eclipse.core.commands.AbstractHandlerWithState;
 import org.eclipse.core.commands.Command;
@@ -35,9 +36,9 @@ import org.eclipse.ui.handlers.IHandlerActivation;
 import org.eclipse.ui.handlers.IHandlerService;
 import org.eclipse.ui.handlers.RegistryRadioState;
 import org.eclipse.ui.tests.TestPlugin;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 /**
  * Tests various aspects of command state.
@@ -124,7 +125,7 @@ public class StateTest {
 
 	private final IWorkbench fWorkbench = PlatformUI.getWorkbench();
 
-	@Before
+	@BeforeEach
 	public final void doSetUp() {
 		// Reset the object state to the initial object.
 		final ICommandService commandService = fWorkbench
@@ -148,7 +149,7 @@ public class StateTest {
 		assertTrue(command.isHandled());
 	}
 
-	@After
+	@AfterEach
 	public final void doTearDown() {
 		// Unregister the object state handler.
 		final IHandlerService handlerService = fWorkbench
@@ -179,8 +180,7 @@ public class StateTest {
 		state.addListener(listener);
 
 		// Check the initial state.
-		assertSame("The initial state was not correct", OBJECT_INITIAL,
-				listener.currentValue);
+		assertSame(OBJECT_INITIAL, listener.currentValue, "The initial state was not correct");
 
 		// Run the handler.
 		final IHandlerService handlerService = fWorkbench
@@ -188,9 +188,8 @@ public class StateTest {
 		handlerService.executeCommand(COMMAND_ID, null);
 
 		// Check the state.
-		assertSame(
-				"The state on the command after the handler changed was not correct",
-				OBJECT_CHANGED, listener.currentValue);
+		assertSame(OBJECT_CHANGED, listener.currentValue,
+				"The state on the command after the handler changed was not correct");
 
 		// Remove the listener.
 		state.removeListener(listener);
@@ -212,8 +211,7 @@ public class StateTest {
 		final Command command = commandService.getCommand(COMMAND_ID);
 
 		// Check the initial state.
-		assertSame("The initial state was not correct", OBJECT_INITIAL, command
-				.getState(OBJECT_STATE_ID).getValue());
+		assertSame(OBJECT_INITIAL, command.getState(OBJECT_STATE_ID).getValue(), "The initial state was not correct");
 
 		// Run the handler.
 		final IHandlerService handlerService = fWorkbench
@@ -221,9 +219,8 @@ public class StateTest {
 		handlerService.executeCommand(COMMAND_ID, null);
 
 		// Check the state.
-		assertSame(
-				"The state on the command after the handler changed was not correct",
-				OBJECT_CHANGED, command.getState(OBJECT_STATE_ID).getValue());
+		assertSame(OBJECT_CHANGED, command.getState(OBJECT_STATE_ID).getValue(),
+				"The state on the command after the handler changed was not correct");
 	}
 
 	/**
@@ -233,8 +230,7 @@ public class StateTest {
 	@Test
 	public final void testStateChangeReflectedInHandler() {
 		// Check the initial state.
-		assertSame("The initial state was not correct", OBJECT_INITIAL,
-				handler.currentValue);
+		assertSame(OBJECT_INITIAL, handler.currentValue, "The initial state was not correct");
 
 		// Change the state on the command.
 		final ICommandService commandService = fWorkbench
@@ -243,9 +239,8 @@ public class StateTest {
 		command.getState(OBJECT_STATE_ID).setValue(OBJECT_CHANGED);
 
 		// Check the state.
-		assertSame(
-				"The state on the command after the handler changed was not correct",
-				OBJECT_CHANGED, handler.currentValue);
+		assertSame(OBJECT_CHANGED, handler.currentValue,
+				"The state on the command after the handler changed was not correct");
 	}
 
 	@Test
@@ -283,7 +278,7 @@ public class StateTest {
 		final Command command = commandService.getCommand(COMMAND_ID);
 		State state = command.getState(TEXT_STATE_ID);
 		state.setValue(TEXT_HELLO);
-		assertTrue(state instanceof PersistentState);
+		assertInstanceOf(PersistentState.class, state);
 		PersistentState pstate = (PersistentState) state;
 		IPreferenceStore preferenceStore = TestPlugin.getDefault().getPreferenceStore();
 		pstate.save(preferenceStore, COMMAND_ID

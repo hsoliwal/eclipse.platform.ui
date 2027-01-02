@@ -16,10 +16,11 @@ package org.eclipse.ui.tests.multipageeditor;
 import static org.eclipse.ui.PlatformUI.getWorkbench;
 import static org.eclipse.ui.tests.harness.util.UITestUtil.openTestWindow;
 import static org.eclipse.ui.tests.harness.util.UITestUtil.processEvents;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.util.Collection;
@@ -45,9 +46,9 @@ import org.eclipse.ui.PartInitException;
 import org.eclipse.ui.contexts.IContextService;
 import org.eclipse.ui.ide.IDE;
 import org.eclipse.ui.part.MultiPageEditorPart;
-import org.eclipse.ui.tests.harness.util.CloseTestWindowsRule;
-import org.junit.Rule;
-import org.junit.Test;
+import org.eclipse.ui.tests.harness.util.CloseTestWindowsExtension;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 /**
  * <p>
@@ -61,6 +62,7 @@ import org.junit.Test;
  *
  * @since 3.2
  */
+@ExtendWith(CloseTestWindowsExtension.class)
 public class MultiVariablePageTest {
 
 	private static final String FILE_CONTENTS = "#section01\nsection 1\n#section02\nsection 2\nwith info\n#section03\nLast page\n";
@@ -70,9 +72,6 @@ public class MultiVariablePageTest {
 	private static final String MTEST02_FILE = "mtest02.multivar";
 
 	private static final String MULTI_VARIABLE_PROJ = "MultiVariableTest";
-
-	@Rule
-	public final CloseTestWindowsRule closeTestWindows = new CloseTestWindowsRule();
 
 	private int fPostCalled;
 
@@ -150,7 +149,7 @@ public class MultiVariablePageTest {
 
 		MultiVariablePageEditor editor = (MultiVariablePageEditor) part;
 		ISelectionProvider sp = editor.getEditorSite().getSelectionProvider();
-		assertTrue(sp instanceof IPostSelectionProvider);
+		assertInstanceOf(IPostSelectionProvider.class, sp);
 
 		IPostSelectionProvider postProvider = (IPostSelectionProvider) sp;
 
@@ -188,8 +187,7 @@ public class MultiVariablePageTest {
 		// I can't be bothered to use the ID, but this editor has an
 		// extention registered against it.
 		IEditorPart part = IDE.openEditor(page, multiFile);
-		assertTrue("Should have opened our multi variable page editor",
-				part instanceof MultiVariablePageEditor);
+		assertInstanceOf(MultiVariablePageEditor.class, part, "Should have opened our multi variable page editor");
 		return part;
 	}
 
@@ -244,7 +242,7 @@ public class MultiVariablePageTest {
 	private void checkActiveContext(IContextService contextService,
 			String contextId, boolean isActive) {
 		Collection<?> activeContexts = contextService.getActiveContextIds();
-		assertEquals(contextId, isActive, activeContexts.contains(contextId));
+		assertEquals(isActive, activeContexts.contains(contextId), contextId);
 	}
 
 	private static class PageChange implements IPageChangedListener {

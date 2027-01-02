@@ -13,18 +13,18 @@
  *******************************************************************************/
 package org.eclipse.ui.tests.decorators;
 
-import static org.junit.Assert.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.util.ArrayList;
 import java.util.Collection;
 
-import org.eclipse.core.runtime.OperationCanceledException;
 import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.ui.internal.WorkbenchPlugin;
 import org.eclipse.ui.internal.decorators.DecoratorDefinition;
 import org.eclipse.ui.internal.decorators.DecoratorManager;
-import org.junit.After;
-import org.junit.Before;
+import org.eclipse.ui.tests.harness.util.UITestUtil;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 
 /**
  * @version 	1.0
@@ -39,7 +39,7 @@ public class ExceptionDecoratorTestCase extends DecoratorEnablementTestCase {
 		return "org.eclipse.ui.tests.decorators.lightweightdecorator";
 	}
 
-	@Before
+	@BeforeEach
 	public void setUpAdditionalDecorators() throws Exception {
 		//reset the static fields so that the decorators will fail
 		HeavyNullImageDecorator.fail = true;
@@ -64,21 +64,28 @@ public class ExceptionDecoratorTestCase extends DecoratorEnablementTestCase {
 		}
 	}
 
-	@After
+	@AfterEach
 	public void tearDown() throws Exception {
-
-		//Need to wait for decoration to end to allow for all
-		//errors to occur
 		try {
-			Job.getJobManager().join(DecoratorManager.FAMILY_DECORATE, null);
-		} catch (OperationCanceledException | InterruptedException e) {
-		}
+			// Failing decorators are only disabled once decoration has run
+			UITestUtil.processEventsUntil(
+					() -> Job.getJobManager().find(DecoratorManager.FAMILY_DECORATE).length == 0
+							&& problemDecorators.stream().noneMatch(DecoratorDefinition::isEnabled),
+					10_000);
 
-		for (DecoratorDefinition next : problemDecorators) {
-			assertFalse("Enabled " + next.getName(), next.isEnabled());
+			for (DecoratorDefinition next : problemDecorators) {
+				assertFalse(next.isEnabled(), "Enabled " + next.getName());
+			}
+		} finally {
+			HeavyNullImageDecorator.fail = false;
+			HeavyNullTextDecorator.fail = false;
+			NullImageDecorator.fail = false;
+			for (DecoratorDefinition next : problemDecorators) {
+				next.setEnabled(false);
+			}
+			if (light != null) {
+				light.setEnabled(false);
+			}
 		}
-
-		//Turnoff the lightweight one so as not to clutter the methods.
-		light.setEnabled(false);
 	}
 }

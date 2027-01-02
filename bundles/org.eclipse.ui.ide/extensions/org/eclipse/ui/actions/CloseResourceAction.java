@@ -229,7 +229,7 @@ public class CloseResourceAction extends WorkspaceAction implements IResourceCha
 		setText(defaultText);
 		setToolTipText(defaultToolTip);
 		List<IProject> projects = getSelectedResources().stream()
-				.filter(IProject.class::isInstance).map(IProject.class::cast).toList();
+				.filter(IProject.class::isInstance).map(IProject.class::cast).distinct().toList();
 		if (projects.isEmpty()) {
 			return false;
 		}
@@ -281,8 +281,8 @@ public class CloseResourceAction extends WorkspaceAction implements IResourceCha
 
 	@Override
 	protected List<? extends IResource> getActionResources() {
-		// a mixed selection also contains files, which the IProject casts reject
-		return super.getActionResources().stream().filter(IProject.class::isInstance).toList();
+		// a mixed selection also contains files, and a working set repeats its projects
+		return super.getActionResources().stream().filter(IProject.class::isInstance).distinct().toList();
 	}
 
 	@Override

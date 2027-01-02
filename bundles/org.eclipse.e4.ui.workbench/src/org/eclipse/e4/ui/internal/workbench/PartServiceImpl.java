@@ -922,7 +922,10 @@ public class PartServiceImpl implements EPartService {
 		MPart lastActivePart = activePart;
 		MPart lastUnannounced = unannouncedPart;
 		activePart = part;
-		unannouncedPart = part;
+		// reactivating the part of an inactive window keeps it announced
+		if (lastActivePart != part) {
+			unannouncedPart = part;
+		}
 
 		if (constructed && lastActivePart != null && lastActivePart != activePart
 				&& lastActivePart != lastUnannounced) {
@@ -933,6 +936,10 @@ public class PartServiceImpl implements EPartService {
 		}
 
 		try {
+			// a listener notified of the deactivation has already activated another part
+			if (activePart != part) {
+				return;
+			}
 			// record any sibling into the activation history if necessary, this will allow it to be
 			// reselected again in the future as it will be an activation candidate in the future,
 			// this
@@ -968,6 +975,10 @@ public class PartServiceImpl implements EPartService {
 				if (context != null) {
 					IPresentationEngine pe = context.get(IPresentationEngine.class);
 					pe.focusGui(part);
+				}
+				// the part's focus method has activated another part
+				if (activePart != part) {
+					return;
 				}
 			}
 

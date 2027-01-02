@@ -14,10 +14,11 @@
 package org.eclipse.ui.tests.api;
 
 import static org.eclipse.ui.PlatformUI.getWorkbench;
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 
@@ -32,29 +33,27 @@ import org.eclipse.ui.IWorkingSet;
 import org.eclipse.ui.IWorkingSetManager;
 import org.eclipse.ui.XMLMemento;
 import org.eclipse.ui.internal.WorkingSet;
-import org.eclipse.ui.tests.harness.util.CloseTestWindowsRule;
+import org.eclipse.ui.tests.harness.util.CloseTestWindowsExtension;
 import org.eclipse.ui.tests.harness.util.FileUtil;
 import org.eclipse.ui.tests.menus.ObjectContributionClasses.IA;
 import org.eclipse.ui.tests.menus.ObjectContributionClasses.ICommon;
 import org.eclipse.ui.tests.menus.ObjectContributionClasses.IModelElement;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
+@ExtendWith(CloseTestWindowsExtension.class)
 public class IWorkingSetTest {
 	static final String WORKING_SET_NAME_1 = "ws1";
 
 	static final String WORKING_SET_NAME_2 = "ws2";
 
-	@Rule
-	public final CloseTestWindowsRule closeTestWindows = new CloseTestWindowsRule();
-
 	IWorkspace fWorkspace;
 
 	IWorkingSet fWorkingSet;
 
-	@Before
+	@BeforeEach
 	public final void setUp() throws Exception {
 		IWorkingSetManager workingSetManager = getWorkbench().getWorkingSetManager();
 
@@ -65,7 +64,7 @@ public class IWorkingSetTest {
 		workingSetManager.addWorkingSet(fWorkingSet);
 	}
 
-	@After
+	@AfterEach
 	public final void tearDown() throws Exception {
 		IWorkingSetManager workingSetManager = getWorkbench().getWorkingSetManager();
 		workingSetManager.removeWorkingSet(fWorkingSet);
@@ -145,8 +144,7 @@ public class IWorkingSetTest {
 		} catch (RuntimeException exception) {
 			exceptionThrown = true;
 		}
-		assertFalse("Failed to setName when new name is same as old name",
-				exceptionThrown);
+		assertFalse(exceptionThrown, "Failed to setName when new name is same as old name");
 
 		fWorkingSet.setName("");
 		assertEquals("", fWorkingSet.getName());
@@ -243,7 +241,7 @@ public class IWorkingSetTest {
 		IAdaptable[] adapted = fWorkingSet.adaptElements(new IAdaptable[] {ResourcesPlugin.getWorkspace()
 				.getRoot()});
 		assertEquals(1, adapted.length);
-		assertTrue(adapted[0] instanceof IWorkspaceRoot);
+		assertInstanceOf(IWorkspaceRoot.class, adapted[0]);
 	}
 
 	@Test
@@ -253,7 +251,7 @@ public class IWorkingSetTest {
 		Foo myFoo = new Foo();
 		IAdaptable[] adapted = fWorkingSet.adaptElements(new IAdaptable[] {myFoo});
 		assertEquals(1, adapted.length);
-		assertTrue(adapted[0] instanceof Foo);
+		assertInstanceOf(Foo.class, adapted[0]);
 	}
 
 	@Test
@@ -262,7 +260,7 @@ public class IWorkingSetTest {
 		Bar myBar = new Bar();
 		IAdaptable[] adapted = fWorkingSet.adaptElements(new IAdaptable[] {myBar});
 		assertEquals(1, adapted.length);
-		assertTrue(adapted[0] instanceof Bar);
+		assertInstanceOf(Bar.class, adapted[0]);
 	}
 
 	@Test
@@ -271,7 +269,7 @@ public class IWorkingSetTest {
 		ToFoo tc = new ToFoo();
 		IAdaptable[] adapted = fWorkingSet.adaptElements(new IAdaptable[] {tc});
 		assertEquals(1, adapted.length);
-		assertTrue(adapted[0] instanceof Foo);
+		assertInstanceOf(Foo.class, adapted[0]);
 	}
 
 	@Test
@@ -280,7 +278,7 @@ public class IWorkingSetTest {
 		IAImpl ia = new IAImpl();
 		IAdaptable[] adapted = fWorkingSet.adaptElements(new IAdaptable[] {ia});
 		assertEquals(1, adapted.length);
-		assertTrue(adapted[0] instanceof ICommon);
+		assertInstanceOf(ICommon.class, adapted[0]);
 	}
 
 	/**
@@ -290,7 +288,7 @@ public class IWorkingSetTest {
 	public void testApplicableTo_AdapterManager2() {
 		fWorkingSet.setId("org.eclipse.ui.tests.api.MockWorkingSet");
 		ModelElement element = new ModelElement();
-		assertTrue(fWorkingSet.adaptElements(new IAdaptable[] {element}).length == 0);
+		assertEquals(0, fWorkingSet.adaptElements(new IAdaptable[] {element}).length);
 	}
 
 	/**
@@ -308,7 +306,7 @@ public class IWorkingSetTest {
 		assertFalse(BadElementFactory.elementCreationAttemptedWhileShouldFail);
 		IAdaptable[] elements = copy.getElements();
 		assertTrue(BadElementFactory.elementCreationAttemptedWhileShouldFail);
-		assertEquals("Element array should be empty", 0, elements.length);
+		assertEquals(0, elements.length, "Element array should be empty");
 	}
 
 	/**

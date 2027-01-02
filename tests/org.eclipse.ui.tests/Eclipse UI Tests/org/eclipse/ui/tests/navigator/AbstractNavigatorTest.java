@@ -16,6 +16,7 @@ package org.eclipse.ui.tests.navigator;
 import static org.eclipse.ui.tests.harness.util.UITestUtil.openTestWindow;
 
 import java.io.ByteArrayInputStream;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IFolder;
@@ -27,9 +28,11 @@ import org.eclipse.ui.IPageLayout;
 import org.eclipse.ui.IViewPart;
 import org.eclipse.ui.IWorkbenchWindow;
 import org.eclipse.ui.PartInitException;
-import org.eclipse.ui.tests.harness.util.CloseTestWindowsRule;
-import org.junit.After;
-import org.junit.Rule;
+import org.eclipse.ui.tests.harness.util.CloseTestWindowsExtension;
+import org.eclipse.ui.tests.harness.util.FileUtil;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.extension.AfterEachCallback;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
  * The AbstractNavigatorTest is the abstract superclass
@@ -37,8 +40,19 @@ import org.junit.Rule;
  */
 public abstract class AbstractNavigatorTest {
 
-	@Rule
-	public final CloseTestWindowsRule closeTestWindowsRule = new CloseTestWindowsRule();
+	private static final AtomicInteger PROJECT_COUNTER = new AtomicInteger();
+
+	/**
+	 * Cleans up after {@link #closeTestWindows}: the after callbacks of extensions
+	 * run in reverse order.
+	 */
+	@RegisterExtension
+	@Order(1)
+	public final AfterEachCallback cleanupWorkspace = unused -> cleanupWorkspace();
+
+	@RegisterExtension
+	@Order(2)
+	public final CloseTestWindowsExtension closeTestWindows = new CloseTestWindowsExtension();
 
 	protected IProject testProject;
 
@@ -51,7 +65,11 @@ public abstract class AbstractNavigatorTest {
 	protected final void createTestProject() throws CoreException {
 		if (testProject == null) {
 			IWorkspace workspace = ResourcesPlugin.getWorkspace();
-			testProject = workspace.getRoot().getProject("TestProject");
+			String projectName = "TestProject_" + getClass().getSimpleName() + "_" + PROJECT_COUNTER.incrementAndGet();
+			testProject = workspace.getRoot().getProject(projectName);
+			if (testProject.exists()) {
+				FileUtil.delete(testProject);
+			}
 			testProject.create(null);
 			testProject.open(null);
 		}
@@ -81,13 +99,17 @@ public abstract class AbstractNavigatorTest {
 		navigator = window.getActivePage().showView(IPageLayout.ID_PROJECT_EXPLORER);
 	}
 
-	@After
 	public final void cleanupWorkspace() throws Exception {
 		if (testProject != null) {
-			testProject.delete(true, null);
-			testProject = null;
-			testFolder = null;
-			testFile = null;
+			try {
+				if (testProject.exists()) {
+					FileUtil.delete(testProject);
+				}
+			} finally {
+				testProject = null;
+				testFolder = null;
+				testFile = null;
+			}
 		}
 		navigator = null;
 	}

@@ -14,9 +14,10 @@
 
 package org.eclipse.ui.tests.adaptable;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Iterator;
 
@@ -25,7 +26,7 @@ import org.eclipse.core.expressions.IIterable;
 import org.eclipse.core.runtime.Platform;
 import org.eclipse.jface.viewers.ISelection;
 import org.eclipse.jface.viewers.StructuredSelection;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /**
  * @since 3.3
@@ -52,7 +53,7 @@ public class SelectionAdapterTest {
 		Iterator<?> iterator = iterate.iterator();
 		assertTrue(iterator.hasNext());
 		Object o = iterator.next();
-		assertTrue(o == selection);
+		assertSame(selection, o);
 	}
 
 	@Test
@@ -76,7 +77,7 @@ public class SelectionAdapterTest {
 		Iterator<?> iterator = iterate.iterator();
 		assertTrue(iterator.hasNext());
 		Object o = iterator.next();
-		assertTrue(o == obj);
+		assertSame(obj, o);
 		assertFalse(iterator.hasNext());
 	}
 
@@ -92,9 +93,9 @@ public class SelectionAdapterTest {
 		Iterator<?> iterator = iterate.iterator();
 		assertTrue(iterator.hasNext());
 		Object o = iterator.next();
-		assertTrue(o == obj);
+		assertSame(obj, o);
 		o = iterator.next();
-		assertTrue(o == obj2);
+		assertSame(obj2, o);
 		assertFalse(iterator.hasNext());
 	}
 }

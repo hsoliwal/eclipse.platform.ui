@@ -25,6 +25,34 @@
             id="org.eclipse.search.tests.TextEditorWrapper"
             name="Text Editor Wrapper Test Editor">
       </editor>
+      <editor
+            class="org.eclipse.search.tests.MultiFileEditor"
+            default="true"
+            extensions="multifile"
+            id="org.eclipse.search.tests.MultiFileEditor"
+            name="Multi File Test Editor">
+      </editor>
+      <editor
+            class="org.eclipse.search.tests.OwnPageAdaptingEditor"
+            default="true"
+            extensions="ownpage"
+            id="org.eclipse.search.tests.OwnPageAdaptingEditor"
+            name="Own Page Adapting Test Editor">
+      </editor>
+      <editor
+            class="org.eclipse.search.tests.HostedOwnPageEditor"
+            default="true"
+            extensions="hostedownpage"
+            id="org.eclipse.search.tests.HostedOwnPageEditor"
+            name="Hosted Own Page Test Editor">
+      </editor>
+      <editor
+            class="org.eclipse.search.tests.SameFilePagesEditor"
+            default="true"
+            extensions="samefilepages"
+            id="org.eclipse.search.tests.SameFilePagesEditor"
+            name="Same File Pages Test Editor">
+      </editor>
    </extension>
 
 </plugin>

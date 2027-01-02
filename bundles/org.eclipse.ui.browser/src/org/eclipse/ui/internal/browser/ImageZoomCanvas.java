@@ -14,17 +14,22 @@
 package org.eclipse.ui.internal.browser;
 
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
+import org.eclipse.jface.util.Util;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.SWTError;
 import org.eclipse.swt.SWTException;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Cursor;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
-import org.eclipse.swt.graphics.ImageGcDrawer;
+import org.eclipse.swt.graphics.ImageDataProvider;
 import org.eclipse.swt.graphics.ImageLoader;
+import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.graphics.Rectangle;
+import org.eclipse.swt.graphics.Transform;
 import org.eclipse.swt.widgets.Canvas;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Display;
@@ -37,7 +42,9 @@ import org.eclipse.swt.widgets.ScrollBar;
  * Shows one image with scrollbars. A click zooms in, a click with the
  * {@link SWT#MOD1} key zooms out, and the mouse wheel with {@link SWT#MOD1}
  * zooms continuously. The point under the mouse stays under the mouse. The
- * context menu returns to fit mode or shows the image at its actual size.
+ * context menu zooms in and out around the center of the view, returns to fit
+ * mode or shows the image at its actual size, so every zoom level can be
+ * reached from the keyboard.
  * <p>
  * There is no keyboard shortcut yet. Reset to fit with Ctrl+0 and zoom with
  * Ctrl+plus and Ctrl+minus need workbench commands, because the workbench
@@ -53,6 +60,8 @@ public class ImageZoomCanvas extends Canvas {
 	private static final int CURSOR_SIZE = 20;
 	/** The center of the lens, so the cursor points at what is zoomed. */
 	private static final int CURSOR_HOTSPOT = 8;
+	/** How often a paused animation (hidden tab, minimized window) checks whether it is shown again. */
+	private static final int PAUSED_CHECK_MILLIS = 500;
 
 	private final ImageZoomModel model = new ImageZoomModel();
 	private final Cursor zoomInCursor;
@@ -72,6 +81,7 @@ public class ImageZoomCanvas extends Canvas {
 	private int repeatCount;
 	private Image snapshot;
 	private Runnable animationStep;
+	private Consumer<Throwable> animationFailureHandler;
 
 	/**
 	 * @param parent the parent
@@ -104,6 +114,9 @@ public class ImageZoomCanvas extends Canvas {
 		addListener(SWT.Resize, e -> updateScrollbars());
 		addListener(SWT.MouseDown, e -> {
 			if (e.button == 1) {
+				if (Util.isMac() && (e.stateMask & SWT.CONTROL) != 0) {
+					return;
+				}
 				boolean zoomOut = (e.stateMask & SWT.MOD1) != 0;
 				zoomAround(e.x, e.y, () -> zoomOut ? model.zoomOut(fitScale()) : model.zoomIn(fitScale()));
 			}
@@ -114,6 +127,7 @@ public class ImageZoomCanvas extends Canvas {
 			if (e.keyCode == SWT.MOD1) {
 				updateCursor(true);
 			}
+			scrollByKey(e);
 		});
 		addListener(SWT.KeyUp, e -> {
 			if (e.keyCode == SWT.MOD1) {
@@ -144,6 +158,18 @@ public class ImageZoomCanvas extends Canvas {
 
 	private void createContextMenu() {
 		Menu menu = new Menu(this);
+		MenuItem zoomIn = new MenuItem(menu, SWT.PUSH);
+		zoomIn.setText(Messages.imageViewerZoomIn);
+		zoomIn.addListener(SWT.Selection, e -> {
+			Rectangle client = getClientArea();
+			zoomAround(client.width / 2, client.height / 2, () -> model.zoomIn(fitScale()));
+		});
+		MenuItem zoomOut = new MenuItem(menu, SWT.PUSH);
+		zoomOut.setText(Messages.imageViewerZoomOut);
+		zoomOut.addListener(SWT.Selection, e -> {
+			Rectangle client = getClientArea();
+			zoomAround(client.width / 2, client.height / 2, () -> model.zoomOut(fitScale()));
+		});
 		MenuItem fit = new MenuItem(menu, SWT.PUSH);
 		fit.setText(Messages.imageViewerFit);
 		fit.addListener(SWT.Selection, e -> {
@@ -162,13 +188,28 @@ public class ImageZoomCanvas extends Canvas {
 
 	/**
 	 * Shows a text instead of an image, for example the reason why there is none.
-	 * The text is drawn while there is no image.
+	 * The image that is shown, if any, is removed, because the text is drawn only
+	 * while there is no image.
 	 *
 	 * @param text the text to show
 	 */
 	public void setMessage(String text) {
+		clearImage();
 		message = text;
+		updateScrollbars();
 		redraw();
+	}
+
+	/**
+	 * Sets what happens when a later frame of a GIF cannot be drawn. The animation
+	 * has stopped then. The first frame is drawn by {@link #setImageData}, which
+	 * throws.
+	 *
+	 * @param handler gets the failure, runs in the UI thread, may be
+	 *                <code>null</code>
+	 */
+	public void setAnimationFailureHandler(Consumer<Throwable> handler) {
+		animationFailureHandler = handler;
 	}
 
 	/**
@@ -176,6 +217,8 @@ public class ImageZoomCanvas extends Canvas {
 	 * {@link Image} from them and disposes it when it is disposed or when another
 	 * image is set.
 	 * <p>
+	 * A GIF is drawn onto its logical screen, as a browser does, if it has several
+	 * images or if its only image has an offset or is smaller than the screen.
 	 * Only a GIF with several images is played. Other formats, such as ICO and
 	 * TIFF, also return several images, but these are alternatives and pages. The
 	 * largest of them is shown.
@@ -189,7 +232,7 @@ public class ImageZoomCanvas extends Canvas {
 		if (data.length == 0) {
 			return;
 		}
-		if (data.length > 1 && data[0].type == SWT.IMAGE_GIF) {
+		if (data[0].type == SWT.IMAGE_GIF && needsLogicalScreen(loader, data)) {
 			startAnimation(loader, data);
 		} else {
 			ImageData largest = data[0];
@@ -208,6 +251,13 @@ public class ImageZoomCanvas extends Canvas {
 		redraw();
 	}
 
+	private static boolean needsLogicalScreen(ImageLoader loader, ImageData[] data) {
+		ImageData first = data[0];
+		return data.length > 1 || first.x != 0 || first.y != 0 || first.width < loader.logicalScreenWidth
+				|| first.height < loader.logicalScreenHeight;
+	}
+
+	/** Draws the frames onto the logical screen; only several frames are played. */
 	private void startAnimation(ImageLoader loader, ImageData[] data) {
 		int width = loader.logicalScreenWidth;
 		int height = loader.logicalScreenHeight;
@@ -224,22 +274,41 @@ public class ImageZoomCanvas extends Canvas {
 		repeatCount = loader.repeatCount;
 		loopsLeft = repeatCount;
 		renderFrame(frames[0]);
-		scheduleNextFrame();
+		if (frames.length > 1) {
+			scheduleNextFrame();
+		}
 	}
 
 	private void scheduleNextFrame() {
 		// Delays of 0 and 10 ms are common in GIF files and are played as 100 ms.
 		int delay = frames[frameIndex].delayTime * 10;
+		scheduleStep(delay <= 10 ? 100 : delay);
+	}
+
+	private void scheduleStep(int millis) {
 		Runnable step = new Runnable() {
 			@Override
 			public void run() {
 				if (!isDisposed() && animationStep == this) {
-					advanceFrame();
+					try {
+						if (isVisible() && !getShell().getMinimized()) {
+							advanceFrame();
+						} else {
+							// Hidden tab or minimized window: no drawing, and a slow check to save power.
+							scheduleStep(PAUSED_CHECK_MILLIS);
+						}
+					} catch (RuntimeException | SWTError | OutOfMemoryError e) {
+						// Without a next step, the animation stops on the last good frame.
+						animationStep = null;
+						if (animationFailureHandler != null) {
+							animationFailureHandler.accept(e);
+						}
+					}
 				}
 			}
 		};
 		animationStep = step;
-		getDisplay().timerExec(delay <= 10 ? 100 : delay, step);
+		getDisplay().timerExec(millis, step);
 	}
 
 	private void advanceFrame() {
@@ -414,8 +483,58 @@ public class ImageZoomCanvas extends Canvas {
 		redraw();
 	}
 
+	/**
+	 * Scrolls with the arrow, Page Up/Down, Home and End keys, as a native scrolled
+	 * view does. A key with a modifier is left to the workbench key bindings.
+	 */
+	private void scrollByKey(Event e) {
+		if (image == null || e.stateMask != 0) {
+			return;
+		}
+		ScrollBar vertical = getVerticalBar();
+		ScrollBar horizontal = getHorizontalBar();
+		switch (e.keyCode) {
+		case SWT.ARROW_UP -> scrollTo(vertical, vertical.getSelection() - vertical.getIncrement(), e);
+		case SWT.ARROW_DOWN -> scrollTo(vertical, vertical.getSelection() + vertical.getIncrement(), e);
+		case SWT.ARROW_LEFT -> scrollTo(horizontal, horizontal.getSelection() - horizontal.getIncrement(), e);
+		case SWT.ARROW_RIGHT -> scrollTo(horizontal, horizontal.getSelection() + horizontal.getIncrement(), e);
+		case SWT.PAGE_UP -> scrollTo(vertical, vertical.getSelection() - vertical.getPageIncrement(), e);
+		case SWT.PAGE_DOWN -> scrollTo(vertical, vertical.getSelection() + vertical.getPageIncrement(), e);
+		case SWT.HOME -> scrollTo(vertical, 0, e);
+		case SWT.END -> scrollTo(vertical, Integer.MAX_VALUE, e);
+		default -> {
+			// not a scroll key
+		}
+		}
+	}
+
+	private void scrollTo(ScrollBar bar, int selection, Event e) {
+		if (!bar.isVisible()) {
+			return;
+		}
+		e.doit = false;
+		int clamped = clamp(selection, 0, bar.getMaximum() - bar.getThumb());
+		if (clamped != bar.getSelection()) {
+			bar.setSelection(clamped);
+			redraw();
+		}
+	}
+
 	private void updateScrollbars() {
 		if (isDisposed()) {
+			return;
+		}
+		// An image that fits into the viewport without scrollbars needs none. The bars that
+		// are visible now must not decide this: they make the viewport smaller and could keep
+		// each other visible.
+		int border = 2 * getBorderWidth();
+		Rectangle full = new Rectangle(0, 0, getSize().x - border, getSize().y - border);
+		double fullScale = currentScale(full);
+		int fullWidth = ImageZoomModel.scaledSize(imageWidth, fullScale);
+		int fullHeight = ImageZoomModel.scaledSize(imageHeight, fullScale);
+		if (fullWidth <= full.width && fullHeight <= full.height) {
+			configure(getHorizontalBar(), fullWidth, full.width);
+			configure(getVerticalBar(), fullHeight, full.height);
 			return;
 		}
 		// A scrollbar that appears or disappears changes the client area. Once more
@@ -497,38 +616,14 @@ public class ImageZoomCanvas extends Canvas {
 	 * </p>
 	 */
 	private static Cursor createZoomCursor(Display display, boolean zoomIn) {
-		ImageGcDrawer drawer = new ImageGcDrawer() {
-			@Override
-			public void drawOn(GC gc, int width, int height) {
-				drawMagnifier(gc, display, zoomIn);
-			}
-
-			@Override
-			public int getGcStyle() {
-				return SWT.TRANSPARENT;
-			}
-		};
-		return new Cursor(display, zoom -> {
-			Image image = new Image(display, drawer, CURSOR_SIZE, CURSOR_SIZE);
-			try {
-				return image.getImageData(zoom);
-			} finally {
-				image.dispose();
-			}
-		}, CURSOR_HOTSPOT, CURSOR_HOTSPOT);
+		return createVectorCursor(display, CURSOR_SIZE, CURSOR_HOTSPOT, CURSOR_HOTSPOT,
+				gc -> drawMagnifierColor(gc, display, zoomIn),
+				gc -> drawMagnifierMask(gc, display));
 	}
 
-	/**
-	 * Draws the lens, the handle and the sign in a {@link #CURSOR_SIZE} square,
-	 * with thin strokes. There is no halo around the shapes, so that nothing
-	 * looks like a second handle on a coloured image. The handle starts inside
-	 * the lens and the lens is drawn over it, so that there is no gap between
-	 * them.
-	 */
-	private static void drawMagnifier(GC gc, Display display, boolean zoomIn) {
+	private static void drawMagnifierColor(GC gc, Display display, boolean zoomIn) {
 		Color white = display.getSystemColor(SWT.COLOR_WHITE);
 		Color black = display.getSystemColor(SWT.COLOR_BLACK);
-		gc.setAntialias(SWT.ON);
 
 		// handle, starting at the centre of the lens
 		gc.setLineCap(SWT.CAP_FLAT);
@@ -548,6 +643,82 @@ public class ImageZoomCanvas extends Canvas {
 		gc.drawLine(5, 8, 11, 8);
 		if (zoomIn) {
 			gc.drawLine(8, 5, 8, 11);
+		}
+	}
+
+	private static void drawMagnifierMask(GC gc, Display display) {
+		Color white = display.getSystemColor(SWT.COLOR_WHITE);
+
+		// handle silhouette
+		gc.setLineCap(SWT.CAP_FLAT);
+		gc.setForeground(white);
+		gc.setLineWidth(2);
+		gc.drawLine(8, 8, 17, 17);
+
+		// lens silhouette (filled circle + outline in white)
+		gc.setBackground(white);
+		gc.fillOval(3, 3, 10, 10);
+		gc.setForeground(white);
+		gc.setLineWidth(1);
+		gc.drawOval(3, 3, 10, 10);
+	}
+
+	/**
+	 * Generic helper that builds a DPI-aware vector cursor with smooth alpha
+	 * transparency from a color-drawing pass and a mask-drawing pass.
+	 */
+	private static Cursor createVectorCursor(Display display, int sizeInPoints, int hotspotX, int hotspotY,
+			Consumer<GC> drawColor, Consumer<GC> drawMask) {
+		return new Cursor(display, (ImageDataProvider) zoom -> {
+			float scale = zoom / 100f;
+			int size = Math.max(1, Math.round(sizeInPoints * scale));
+			// 1. The visual appearance (color image on black background)
+			ImageData colorData = renderOnBlack(display, size, scale, drawColor);
+			// 2. The opacity mask (silhouette in white on black background)
+			ImageData maskData = renderOnBlack(display, size, scale, drawMask);
+
+			byte[] alphaData = new byte[size * size];
+			for (int y = 0; y < size; y++) {
+				for (int x = 0; x < size; x++) {
+					int maskPixel = maskData.getPixel(x, y);
+					RGB maskRgb = maskData.palette.getRGB(maskPixel);
+					alphaData[y * size + x] = (byte) maskRgb.red;
+				}
+			}
+			colorData.alphaData = alphaData;
+			return colorData;
+		}, hotspotX, hotspotY);
+	}
+
+	/**
+	 * Draws on a black background of the given size with the given scale and
+	 * returns the result. The image is disposed on every path, also when drawing
+	 * or reading the data fails.
+	 */
+	private static ImageData renderOnBlack(Display display, int size, float scale, Consumer<GC> draw) {
+		Image image = new Image(display, size, size);
+		try {
+			GC gc = new GC(image);
+			try {
+				gc.setBackground(display.getSystemColor(SWT.COLOR_BLACK));
+				gc.fillRectangle(0, 0, size, size);
+
+				Transform transform = new Transform(display);
+				try {
+					transform.scale(scale, scale);
+					gc.setTransform(transform);
+					draw.accept(gc);
+				} finally {
+					gc.setTransform(null);
+					transform.dispose();
+				}
+			} finally {
+				gc.dispose();
+			}
+			// after the GC is disposed, so that the drawing is flushed
+			return image.getImageData();
+		} finally {
+			image.dispose();
 		}
 	}
 }

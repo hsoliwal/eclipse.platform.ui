@@ -14,11 +14,12 @@
 package org.eclipse.ui.tests.api;
 
 import static org.eclipse.ui.tests.harness.util.UITestUtil.openTestWindow;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.eclipse.jface.viewers.ISelection;
 import org.eclipse.jface.viewers.IStructuredSelection;
@@ -28,18 +29,16 @@ import org.eclipse.ui.IWorkbenchPage;
 import org.eclipse.ui.IWorkbenchPart;
 import org.eclipse.ui.IWorkbenchWindow;
 import org.eclipse.ui.tests.SelectionProviderView;
-import org.eclipse.ui.tests.harness.util.CloseTestWindowsRule;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
+import org.eclipse.ui.tests.harness.util.CloseTestWindowsExtension;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 /**
  * Tests the ISelectionService class.
  */
+@ExtendWith(CloseTestWindowsExtension.class)
 public class ISelectionServiceTest implements ISelectionListener {
-	@Rule
-	public final CloseTestWindowsRule closeTestWindows = new CloseTestWindowsRule();
-
 	private IWorkbenchWindow fWindow;
 
 	private IWorkbenchPage fPage;
@@ -51,7 +50,7 @@ public class ISelectionServiceTest implements ISelectionListener {
 
 	private IWorkbenchPart eventPart;
 
-	@Before
+	@BeforeEach
 	public final void setUp() throws Exception {
 		fWindow = openTestWindow();
 		fPage = fWindow.getActivePage();
@@ -74,7 +73,7 @@ public class ISelectionServiceTest implements ISelectionListener {
 		SelectionProviderView view = (SelectionProviderView) fPage
 				.showView(SelectionProviderView.ID);
 		view.setSelection("Selection");
-		assertTrue("EventReceived", eventReceived);
+		assertTrue(eventReceived, "EventReceived");
 	}
 
 	/**
@@ -95,7 +94,7 @@ public class ISelectionServiceTest implements ISelectionListener {
 		SelectionProviderView view = (SelectionProviderView) fPage
 				.showView(SelectionProviderView.ID);
 		view.setSelection("Selection");
-		assertTrue("EventReceived", !eventReceived);
+		assertFalse(eventReceived, "EventReceived");
 	}
 
 	/**
@@ -116,16 +115,16 @@ public class ISelectionServiceTest implements ISelectionListener {
 		// Fire selection and verify.
 		view.setSelection(sel1);
 		actualSel = unwrapSelection(fPage.getSelection());
-		assertEquals("Selection", sel1, actualSel);
+		assertEquals(sel1, actualSel, "Selection");
 
 		// Fire selection and verify.
 		view.setSelection(sel2);
 		actualSel = unwrapSelection(fPage.getSelection());
-		assertEquals("Selection", sel2, actualSel);
+		assertEquals(sel2, actualSel, "Selection");
 
 		// Close view and verify.
 		fPage.hideView(view);
-		assertNull("getSelection", fPage.getSelection());
+		assertNull(fPage.getSelection(), "getSelection");
 	}
 
 	/**
@@ -147,7 +146,7 @@ public class ISelectionServiceTest implements ISelectionListener {
 		ISelectionService slaveService = view2.getSite()
 				.getService(ISelectionService.class);
 
-		assertTrue(service != slaveService);
+		assertNotSame(slaveService, service);
 		assertEquals(service, windowService);
 		assertNotNull(service);
 		assertNotNull(slaveService);
@@ -156,9 +155,9 @@ public class ISelectionServiceTest implements ISelectionListener {
 		view.setSelection(sel1);
 
 		// Should receive selection events
-		assertTrue("EventReceived", eventReceived);
-		assertEquals("EventPart", view, eventPart);
-		assertEquals("Event Selection", sel1, unwrapSelection(eventSelection));
+		assertTrue(eventReceived, "EventReceived");
+		assertEquals(view, eventPart, "EventPart");
+		assertEquals(sel1, unwrapSelection(eventSelection), "Event Selection");
 
 		fPage.hideView(view2);
 		clearEventState();
@@ -192,15 +191,15 @@ public class ISelectionServiceTest implements ISelectionListener {
 		// Verify it is received.
 		clearEventState();
 		view2.setSelection(sel2);
-		assertTrue("EventReceived", eventReceived);
-		assertEquals("EventPart", view2, eventPart);
-		assertEquals("Event Selection", sel2, unwrapSelection(eventSelection));
+		assertTrue(eventReceived, "EventReceived");
+		assertEquals(view2, eventPart, "EventPart");
+		assertEquals(sel2, unwrapSelection(eventSelection), "Event Selection");
 
 		// Fire selection from the first.
 		// Verify it is NOT received.
 		clearEventState();
 		view1.setSelection(sel1);
-		assertTrue("Unexpected selection events received", !eventReceived);
+		assertFalse(eventReceived, "Unexpected selection events received");
 	}
 
 	/**
@@ -229,17 +228,17 @@ public class ISelectionServiceTest implements ISelectionListener {
 		// Verify that selection events are fired.
 		clearEventState();
 		fPage.activate(view1);
-		assertTrue("EventReceived", eventReceived);
-		assertEquals("EventPart", view1, eventPart);
-		assertEquals("Event Selection", sel1, unwrapSelection(eventSelection));
+		assertTrue(eventReceived, "EventReceived");
+		assertEquals(view1, eventPart, "EventPart");
+		assertEquals(sel1, unwrapSelection(eventSelection), "Event Selection");
 
 		// Activate the second view.
 		// Verify that selection events are fired.
 		clearEventState();
 		fPage.activate(view2);
-		assertTrue("EventReceived", eventReceived);
-		assertEquals("EventPart", view2, eventPart);
-		assertEquals("Event Selection", sel2, unwrapSelection(eventSelection));
+		assertTrue(eventReceived, "EventReceived");
+		assertEquals(view2, eventPart, "EventPart");
+		assertEquals(sel2, unwrapSelection(eventSelection), "Event Selection");
 	}
 
 	/**

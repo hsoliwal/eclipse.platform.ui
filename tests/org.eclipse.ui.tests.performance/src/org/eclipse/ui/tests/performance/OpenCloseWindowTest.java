@@ -20,18 +20,16 @@ import static org.eclipse.ui.tests.performance.UIPerformanceTestUtil.exercise;
 
 import java.util.stream.Stream;
 
-import org.eclipse.test.performance.Performance;
-import org.eclipse.test.performance.PerformanceMeter;
+import org.eclipse.test.performance.PerformanceTestCaseJunit5;
 import org.eclipse.ui.IWorkbenchWindow;
 import org.eclipse.ui.tests.harness.util.CloseTestWindowsExtension;
 import org.eclipse.ui.tests.harness.util.EmptyPerspective;
-import org.junit.jupiter.api.TestInfo;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-class OpenCloseWindowTest {
+class OpenCloseWindowTest extends PerformanceTestCaseJunit5 {
 
 	@RegisterExtension
 	static UIPerformanceTestRule uiPerformanceTestRule = new UIPerformanceTestRule();
@@ -47,27 +45,20 @@ class OpenCloseWindowTest {
 
 	@ParameterizedTest(name = "{index}: {0}")
 	@MethodSource("data")
-	void test(String id, TestInfo testInfo) throws Throwable {
-		Performance perf = Performance.getDefault();
-		String scenarioId = this.getClass().getName() + "." + testInfo.getDisplayName();
-		PerformanceMeter meter = perf.createPerformanceMeter(scenarioId);
-		try {
-			exercise(() -> {
-				processEvents();
-				EditorTestHelper.calmDown(500, 30000, 500);
+	void test(String id) throws Throwable {
+		exercise(() -> {
+			processEvents();
+			EditorTestHelper.calmDown(500, 30000, 500);
 
-				meter.start();
-				IWorkbenchWindow window = openTestWindow(id);
-				processEvents();
-				window.close();
-				processEvents();
-				meter.toString();
-			});
+			startMeasuring();
+			IWorkbenchWindow window = openTestWindow(id);
+			processEvents();
+			window.close();
+			processEvents();
+			stopMeasuring();
+		});
 
-			meter.commit();
-			perf.assertPerformance(meter);
-		} finally {
-			meter.dispose();
-		}
+		commitMeasurements();
+		assertPerformance();
 	}
 }

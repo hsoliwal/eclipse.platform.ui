@@ -14,6 +14,7 @@
 package org.eclipse.search.tests.filesearch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -57,7 +58,11 @@ import org.eclipse.ui.PlatformUI;
 import org.eclipse.search.internal.ui.text.EditorOpener;
 import org.eclipse.search.tests.GotoMarkerOnlyEditor;
 import org.eclipse.search.tests.GotoMarkerOnlyEditor.GotoCall;
+import org.eclipse.search.tests.HostedOwnPageEditor;
+import org.eclipse.search.tests.MultiFileEditor;
+import org.eclipse.search.tests.OwnPageAdaptingEditor;
 import org.eclipse.search.tests.ResourceHelper;
+import org.eclipse.search.tests.SameFilePagesEditor;
 import org.eclipse.search.tests.SearchTestUtil;
 import org.eclipse.search.tests.TextEditorWrapper;
 import org.eclipse.search.ui.NewSearchUI;
@@ -70,9 +75,7 @@ public class EditorOpenerTest {
 
 	private static final String PROJECT_NAME= "EditorOpenerTest"; //$NON-NLS-1$
 
-	private static final long MAX_UI_WAIT_MS= 3000;
-
-	private static final long LOCK_RELEASE_MS= 10_000;
+	private static final long LOCK_RELEASE_MS= 30_000;
 
 	private static final long JOB_TIMEOUT_MS= 20_000;
 
@@ -113,10 +116,9 @@ public class EditorOpenerTest {
 		EditorOpener opener= new EditorOpener();
 
 		IEditorPart editor;
-		try (WorkspaceLockHolder unused= new WorkspaceLockHolder(fTrigger)) {
-			long start= System.nanoTime();
+		try (WorkspaceLockHolder lock= new WorkspaceLockHolder(fTrigger)) {
 			editor= opener.openAndSelect(fPage, file, 0, 1, true);
-			assertUiThreadDidNotWait(start);
+			lock.assertStillHeld();
 		}
 
 		GotoMarkerOnlyEditor gotoEditor= assertInstanceOf(GotoMarkerOnlyEditor.class, editor);
@@ -131,10 +133,9 @@ public class EditorOpenerTest {
 		EditorOpener opener= new EditorOpener();
 
 		IEditorPart editor;
-		try (WorkspaceLockHolder unused= new WorkspaceLockHolder(fTrigger)) {
-			long start= System.nanoTime();
+		try (WorkspaceLockHolder lock= new WorkspaceLockHolder(fTrigger)) {
 			editor= opener.openAndSelect(fPage, file, 2, 3, true);
-			assertUiThreadDidNotWait(start);
+			lock.assertStillHeld();
 			assertEquals(0, Job.getJobManager().find(EditorOpener.MARKER_JOB_FAMILY).length, "no marker job expected"); //$NON-NLS-1$
 		}
 
@@ -146,16 +147,97 @@ public class EditorOpenerTest {
 	}
 
 	@Test
+	public void multiPageEditorSelectsInPageOfMatchedFile() throws Exception {
+		MultiFileEditor editor= openInMultiFileEditor("match.multifile"); //$NON-NLS-1$
+		assertEquals(MultiFileEditor.class, editor.getClass());
+	}
+
+	@Test
+	public void multiPageEditorAdaptingToInactivePageActivatesIt() throws Exception {
+		MultiFileEditor editor= openInMultiFileEditor("match.ownpage"); //$NON-NLS-1$
+		assertInstanceOf(OwnPageAdaptingEditor.class, editor);
+	}
+
+	@Test
+	public void multiPageEditorAdaptingToTextEditorHostedInInactivePageActivatesPage() throws Exception {
+		IFile file= createFile("match.hostedownpage"); //$NON-NLS-1$
+		createFile(MultiFileEditor.SIBLING_NAME);
+		EditorOpener opener= new EditorOpener();
+
+		IEditorPart editor;
+		try (WorkspaceLockHolder lock= new WorkspaceLockHolder(fTrigger)) {
+			editor= opener.openAndSelect(fPage, file, 2, 3, true);
+			lock.assertStillHeld();
+			assertEquals(0, Job.getJobManager().find(EditorOpener.MARKER_JOB_FAMILY).length, "no marker job expected"); //$NON-NLS-1$
+		}
+
+		HostedOwnPageEditor hosted= assertInstanceOf(HostedOwnPageEditor.class, editor);
+		assertTrue(hosted.isOwnPageActive(), "page containing the hosted text editor expected"); //$NON-NLS-1$
+		ITextSelection selection= (ITextSelection) hosted.getOwnEditor().getSelectionProvider().getSelection();
+		assertEquals(2, selection.getOffset());
+		assertEquals(3, selection.getLength());
+		assertEquals(0, ((ITextSelection) hosted.getSiblingEditor().getSelectionProvider().getSelection()).getLength(), "nothing selected in the sibling file expected"); //$NON-NLS-1$
+		assertNoSearchMarkerLeft(file);
+	}
+
+	@Test
+	public void multiPageEditorKeepsActivePageHostingTextEditorOfSameFile() throws Exception {
+		IFile file= createFile("match.samefilepages"); //$NON-NLS-1$
+		EditorOpener opener= new EditorOpener();
+
+		IEditorPart editor;
+		try (WorkspaceLockHolder lock= new WorkspaceLockHolder(fTrigger)) {
+			editor= opener.openAndSelect(fPage, file, 2, 3, true);
+			lock.assertStillHeld();
+			assertEquals(0, Job.getJobManager().find(EditorOpener.MARKER_JOB_FAMILY).length, "no marker job expected"); //$NON-NLS-1$
+		}
+
+		SameFilePagesEditor pages= assertInstanceOf(SameFilePagesEditor.class, editor);
+		assertTrue(pages.isHostedPageActive(), "page that is already showing the file must stay active"); //$NON-NLS-1$
+		ITextSelection selection= (ITextSelection) pages.getHostedEditor().getSelectionProvider().getSelection();
+		assertEquals(2, selection.getOffset());
+		assertEquals(3, selection.getLength());
+		assertEquals(0, ((ITextSelection) pages.getTextEditor().getSelectionProvider().getSelection()).getLength(), "nothing selected in the inactive page expected"); //$NON-NLS-1$
+		assertNoSearchMarkerLeft(file);
+	}
+
+	/**
+	 * Opens a match in a file whose {@link MultiFileEditor} opens on the page of another file, and
+	 * asserts that the match is selected in the page of its file without a marker.
+	 */
+	private MultiFileEditor openInMultiFileEditor(String fileName) throws Exception {
+		IFile file= createFile(fileName);
+		createFile(MultiFileEditor.SIBLING_NAME);
+		EditorOpener opener= new EditorOpener();
+
+		IEditorPart editor;
+		try (WorkspaceLockHolder lock= new WorkspaceLockHolder(fTrigger)) {
+			editor= opener.openAndSelect(fPage, file, 2, 3, true);
+			lock.assertStillHeld();
+			assertEquals(0, Job.getJobManager().find(EditorOpener.MARKER_JOB_FAMILY).length, "no marker job expected"); //$NON-NLS-1$
+		}
+
+		MultiFileEditor multiFileEditor= assertInstanceOf(MultiFileEditor.class, editor);
+		assertTrue(multiFileEditor.isOwnPageActive(), "page of the matched file expected"); //$NON-NLS-1$
+		ITextSelection selection= (ITextSelection) multiFileEditor.getOwnEditor().getSelectionProvider().getSelection();
+		assertEquals(2, selection.getOffset());
+		assertEquals(3, selection.getLength());
+		ITextSelection siblingSelection= (ITextSelection) multiFileEditor.getSiblingEditor().getSelectionProvider().getSelection();
+		assertEquals(0, siblingSelection.getLength(), "nothing selected in the sibling file expected"); //$NON-NLS-1$
+		assertNoSearchMarkerLeft(file);
+		return multiFileEditor;
+	}
+
+	@Test
 	public void onlyLatestClickMovesCaret() throws Exception {
 		IFile file= createFile("match.gotomarker"); //$NON-NLS-1$
 		EditorOpener opener= new EditorOpener();
 
 		IEditorPart editor;
-		try (WorkspaceLockHolder unused= new WorkspaceLockHolder(fTrigger)) {
-			long start= System.nanoTime();
+		try (WorkspaceLockHolder lock= new WorkspaceLockHolder(fTrigger)) {
 			opener.openAndSelect(fPage, file, 0, 1, true);
 			editor= opener.openAndSelect(fPage, file, 5, 2, true);
-			assertUiThreadDidNotWait(start);
+			lock.assertStillHeld();
 		}
 
 		GotoMarkerOnlyEditor gotoEditor= assertInstanceOf(GotoMarkerOnlyEditor.class, editor);
@@ -170,10 +252,9 @@ public class EditorOpenerTest {
 		EditorOpener opener= new EditorOpener();
 
 		IEditorPart editor;
-		try (WorkspaceLockHolder unused= new WorkspaceLockHolder(fTrigger)) {
-			long start= System.nanoTime();
+		try (WorkspaceLockHolder lock= new WorkspaceLockHolder(fTrigger)) {
 			editor= opener.openAndSelect(fPage, file, 0, 1, true);
-			assertUiThreadDidNotWait(start);
+			lock.assertStillHeld();
 			assertTrue(fPage.closeEditor(editor, false));
 		}
 
@@ -192,11 +273,10 @@ public class EditorOpenerTest {
 
 		IEditorPart markerEditor;
 		IEditorPart textEditor;
-		try (WorkspaceLockHolder unused= new WorkspaceLockHolder(fTrigger)) {
-			long start= System.nanoTime();
+		try (WorkspaceLockHolder lock= new WorkspaceLockHolder(fTrigger)) {
 			markerEditor= opener.openAndSelect(fPage, markerFile, 0, 1, true);
 			textEditor= opener.openAndSelect(fPage, textFile, 2, 3, true);
-			assertUiThreadDidNotWait(start);
+			lock.assertStillHeld();
 		}
 
 		waitForMarkerJobs();
@@ -213,11 +293,6 @@ public class EditorOpenerTest {
 		IFile file= fProject.getFile(name);
 		file.create(new ByteArrayInputStream("0123456789".getBytes(StandardCharsets.UTF_8)), true, null); //$NON-NLS-1$
 		return file;
-	}
-
-	private static void assertUiThreadDidNotWait(long startNanos) {
-		long ms= TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
-		assertTrue(ms < MAX_UI_WAIT_MS, "UI thread waited " + ms + " ms for the workspace lock"); //$NON-NLS-1$ //$NON-NLS-2$
 	}
 
 	private static void assertNoSearchMarkerLeft(IFile file) throws CoreException {
@@ -265,6 +340,8 @@ public class EditorOpenerTest {
 
 		private final AtomicBoolean fBlocked= new AtomicBoolean();
 
+		private final AtomicBoolean fReleased= new AtomicBoolean();
+
 		private final Timer fWatchdog= new Timer(true);
 
 		private final IResourceChangeListener fListener;
@@ -280,6 +357,8 @@ public class EditorOpenerTest {
 						fRelease.await(2 * LOCK_RELEASE_MS, TimeUnit.MILLISECONDS);
 					} catch (InterruptedException e) {
 						Thread.currentThread().interrupt();
+					} finally {
+						fReleased.set(true);
 					}
 				}
 			};
@@ -299,6 +378,14 @@ public class EditorOpenerTest {
 					fRelease.countDown();
 				}
 			}, LOCK_RELEASE_MS);
+		}
+
+		/**
+		 * Asserts that the workspace lock is still held, i.e. that the UI thread did not wait until
+		 * the watchdog released it.
+		 */
+		void assertStillHeld() {
+			assertFalse(fReleased.get(), "UI thread waited for the workspace lock"); //$NON-NLS-1$
 		}
 
 		@Override

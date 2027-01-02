@@ -13,11 +13,13 @@
  *******************************************************************************/
 package org.eclipse.ui.tests.progress;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.concurrent.Semaphore;
@@ -27,7 +29,7 @@ import org.eclipse.core.runtime.IStatus;
 import org.eclipse.core.runtime.Status;
 import org.eclipse.jface.operation.ProgressMonitorUtil;
 import org.eclipse.swt.widgets.Display;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /**
  * Test the accumulating progress monitor wrapper api, which fires received
@@ -59,62 +61,62 @@ public class AccumulatingProgressMonitorTest {
 		@Override
 		public void beginTask(String name, int totalWork) {
 			beginTaskCalled = true;
-			assertTrue(Display.getDefault().getThread() == Thread.currentThread());
+			assertSame(Thread.currentThread(), Display.getDefault().getThread());
 		}
 
 		@Override
 		public void done() {
 			doneCalled = true;
-			assertTrue(Display.getDefault().getThread() == Thread.currentThread());
+			assertSame(Thread.currentThread(), Display.getDefault().getThread());
 		}
 
 		@Override
 		public void internalWorked(double work) {
 			internalWorkedCalled = true;
-			assertTrue(Display.getDefault().getThread() == Thread.currentThread());
+			assertSame(Thread.currentThread(), Display.getDefault().getThread());
 		}
 
 		@Override
 		public boolean isCanceled() {
 			isCanceledCalled = true;
-			assertFalse(Display.getDefault().getThread() == Thread.currentThread());
+			assertNotSame(Thread.currentThread(), Display.getDefault().getThread());
 			return false;
 		}
 
 		@Override
 		public void setCanceled(boolean value) {
 			setCanceledCalled = true;
-			assertFalse(Display.getDefault().getThread() == Thread.currentThread());
+			assertNotSame(Thread.currentThread(), Display.getDefault().getThread());
 		}
 
 		@Override
 		public void setTaskName(String name) {
 			setTaskNameCalled = true;
-			assertTrue(Display.getDefault().getThread() == Thread.currentThread());
+			assertSame(Thread.currentThread(), Display.getDefault().getThread());
 		}
 
 		@Override
 		public void subTask(String name) {
 			subTaskCalled = true;
-			assertTrue(Display.getDefault().getThread() == Thread.currentThread());
+			assertSame(Thread.currentThread(), Display.getDefault().getThread());
 		}
 
 		@Override
 		public void worked(int work) {
 			workedCalled = true;
-			assertTrue(Display.getDefault().getThread() == Thread.currentThread());
+			assertSame(Thread.currentThread(), Display.getDefault().getThread());
 		}
 
 		@Override
 		public void setBlocked(IStatus reason) {
 			setBlockedCalled = true;
-			assertTrue(Display.getDefault().getThread() == Thread.currentThread());
+			assertSame(Thread.currentThread(), Display.getDefault().getThread());
 		}
 
 		@Override
 		public void clearBlocked() {
 			clearBlockedCalled = true;
-			assertTrue(Display.getDefault().getThread() == Thread.currentThread());
+			assertSame(Thread.currentThread(), Display.getDefault().getThread());
 		}
 	}
 
@@ -242,7 +244,7 @@ public class AccumulatingProgressMonitorTest {
 		uiSemaphore.acquire();
 		runEventLoopUntilEmpty();
 
-		assertNull("Wrapped monitor not executed in UI thread", death[0]);
+		assertNull(death[0], "Wrapped monitor not executed in UI thread");
 		assertNotNull(mon2[0]);
 		assertTrue(mon2[0].beginTaskCalled);
 		assertTrue(mon2[0].setTaskNameCalled);

@@ -25,6 +25,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import jakarta.inject.Inject;
+import java.io.IOException;
+import java.io.StringReader;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -33,6 +35,8 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import org.eclipse.e4.core.contexts.IEclipseContext;
+import org.eclipse.e4.ui.css.core.engine.CSSEngine;
+import org.eclipse.e4.ui.css.swt.engine.CSSSWTEngineImpl;
 import org.eclipse.e4.ui.internal.workbench.PartStackUtil;
 import org.eclipse.e4.ui.internal.workbench.swt.CSSConstants;
 import org.eclipse.e4.ui.model.application.MApplication;
@@ -55,6 +59,8 @@ import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.custom.CTabItem;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Image;
+import org.eclipse.swt.graphics.Point;
+import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
@@ -438,15 +444,68 @@ public class StackRendererTest {
 		contextRule.createAndRunWorkbench(window);
 
 		CTabFolder tabFolder = (CTabFolder) partStack.getWidget();
+		// a higher tab row shrinks the client area without resizing the folder
+		assertOnboardingFollowsClientArea(tabFolder, () -> tabFolder.setTabHeight(tabFolder.getTabHeight() + 20));
+	}
+
+	@Test
+	public void testOnboardingFollowsReplacedRendererOfEditorStack() {
+		PartStackUtil.makeEditorStack(partStack);
+
+		contextRule.createAndRunWorkbench(window);
+
+		CTabFolder tabFolder = (CTabFolder) partStack.getWidget();
+		assertOnboardingFollowsClientArea(tabFolder, () -> tabFolder.setRenderer(new CTabRendering(tabFolder)));
+	}
+
+	@Test
+	public void testOnboardingFollowsTabHeightWithCTabRendering() {
+		PartStackUtil.makeEditorStack(partStack);
+
+		contextRule.createAndRunWorkbench(window);
+
+		CTabFolder tabFolder = (CTabFolder) partStack.getWidget();
+		useCTabRendering(tabFolder);
+		assertOnboardingFollowsClientArea(tabFolder, () -> tabFolder.setTabHeight(tabFolder.getTabHeight() + 20));
+	}
+
+	@Test
+	public void testOnboardingFollowsPaddingOfCTabRendering() {
+		PartStackUtil.makeEditorStack(partStack);
+
+		contextRule.createAndRunWorkbench(window);
+
+		CTabFolder tabFolder = (CTabFolder) partStack.getWidget();
+		CTabRendering renderer = useCTabRendering(tabFolder);
+		assertOnboardingFollowsClientArea(tabFolder, () -> renderer.setPadding(10, 10, 10, 10));
+	}
+
+	private static CTabRendering useCTabRendering(CTabFolder tabFolder) {
+		CTabRendering renderer = new CTabRendering(tabFolder);
+		tabFolder.setRenderer(renderer);
+		Composite outerOnboardingComposite = (Composite) tabFolder.getChildren()[2];
+		assertTrue(DisplayHelper.waitForCondition(tabFolder.getDisplay(), 5000,
+				() -> tabFolder.getClientArea().equals(outerOnboardingComposite.getBounds())),
+				"onboarding area does not match the client area of the folder with CTabRendering");
+		return renderer;
+	}
+
+	/**
+	 * Applies a change that alters the client area of the folder without resizing
+	 * it, and checks that the onboarding area follows the client area.
+	 */
+	private static void assertOnboardingFollowsClientArea(CTabFolder tabFolder, Runnable clientAreaChange) {
 		Composite outerOnboardingComposite = (Composite) tabFolder.getChildren()[2];
 		Rectangle clientArea = tabFolder.getClientArea();
 		assertEquals(clientArea, outerOnboardingComposite.getBounds());
+		Point folderSize = tabFolder.getSize();
 
-		// a higher tab row shrinks the client area without resizing the folder
-		tabFolder.setTabHeight(tabFolder.getTabHeight() + 20);
+		clientAreaChange.run();
+
 		DisplayHelper.waitForCondition(tabFolder.getDisplay(), 5000,
-				() -> !clientArea.equals(tabFolder.getClientArea()));
-
+				() -> !clientArea.equals(tabFolder.getClientArea())
+						&& tabFolder.getClientArea().equals(outerOnboardingComposite.getBounds()));
+		assertEquals(folderSize, tabFolder.getSize());
 		assertNotEquals(clientArea, tabFolder.getClientArea());
 		assertEquals(tabFolder.getClientArea(), outerOnboardingComposite.getBounds());
 	}
@@ -468,6 +527,74 @@ public class StackRendererTest {
 		assertEquals(color, innerOnboardingComposite.getBackground());
 		for (Control child : innerOnboardingComposite.getChildren()) {
 			assertEquals(color, child.getBackground());
+		}
+	}
+
+	@Test
+	public void testOnboardingFollowsFolderBackground() {
+		MPerspective perspective = createPerspective();
+		PartStackUtil.makeEditorStack(partStack);
+
+		contextRule.createAndRunWorkbench(window);
+		switchToPerspective(perspective);
+
+		CTabFolder tabFolder = (CTabFolder) partStack.getWidget();
+		Composite outerOnboardingComposite = (Composite) tabFolder.getChildren()[2];
+		Composite innerOnboardingComposite = (Composite) outerOnboardingComposite.getChildren()[0];
+		assertEquals(tabFolder.getBackground(), outerOnboardingComposite.getBackground());
+
+		// the folder is restyled after the onboarding controls were created
+		Color folderColor = tabFolder.getDisplay().getSystemColor(SWT.COLOR_RED);
+		tabFolder.setBackground(folderColor);
+
+		assertEquals(folderColor, outerOnboardingComposite.getBackground());
+		// the image, the text and the command labels added for the perspective
+		assertEquals(4, innerOnboardingComposite.getChildren().length);
+		assertEquals(folderColor, innerOnboardingComposite.getBackground());
+		for (Control child : innerOnboardingComposite.getChildren()) {
+			assertEquals(folderColor, child.getBackground());
+		}
+	}
+
+	@Test
+	public void testOnboardingShowsFolderBackgroundWithThemeStylingAllComposites() throws IOException {
+		MPerspective perspective = createPerspective();
+		PartStackUtil.makeEditorStack(partStack);
+
+		contextRule.createAndRunWorkbench(window);
+		switchToPerspective(perspective);
+
+		CTabFolder tabFolder = (CTabFolder) partStack.getWidget();
+		Composite outerOnboardingComposite = (Composite) tabFolder.getChildren()[2];
+		Composite innerOnboardingComposite = (Composite) outerOnboardingComposite.getChildren()[0];
+		// the catch-all rules of the dark theme and its exemption of the onboarding area
+		String themeRules = """
+				Composite, Composite > * { background-color: #00FF00; }
+				.OnboardingArea, .OnboardingArea * { background-color: inherit; }
+				""";
+
+		CSSEngine engine = new CSSSWTEngineImpl(tabFolder.getDisplay());
+		engine.parseStyleSheet(new StringReader(themeRules + "CTabFolder { background-color: #FF0000; }"));
+		engine.applyStyles(tabFolder.getShell(), true);
+		assertEquals(new RGB(255, 0, 0), tabFolder.getBackground().getRGB());
+		assertOnboardingBackground(new RGB(255, 0, 0), outerOnboardingComposite, innerOnboardingComposite);
+
+		// the folder is recolored, e.g. by switching to a theme that colors it differently
+		engine.reset();
+		engine.parseStyleSheet(new StringReader(themeRules + "CTabFolder { background-color: #0000FF; }"));
+		engine.applyStyles(tabFolder.getShell(), true);
+		assertEquals(new RGB(0, 0, 255), tabFolder.getBackground().getRGB());
+		assertOnboardingBackground(new RGB(0, 0, 255), outerOnboardingComposite, innerOnboardingComposite);
+	}
+
+	private static void assertOnboardingBackground(RGB expected, Composite outerOnboardingComposite,
+			Composite innerOnboardingComposite) {
+		assertEquals(expected, outerOnboardingComposite.getBackground().getRGB());
+		assertEquals(expected, innerOnboardingComposite.getBackground().getRGB());
+		// the image, the text and the command labels added for the perspective
+		assertEquals(4, innerOnboardingComposite.getChildren().length);
+		for (Control child : innerOnboardingComposite.getChildren()) {
+			assertEquals(expected, child.getBackground().getRGB());
 		}
 	}
 
@@ -579,6 +706,16 @@ public class StackRendererTest {
 
 		assertFalse(outerOnboardingComposite.getVisible());
 		assertEquals(new Rectangle(clientArea.x, clientArea.y, 0, 0), outerOnboardingComposite.getBounds());
+
+		tabFolder.setTabHeight(tabFolder.getTabHeight() + 20);
+		DisplayHelper.waitForCondition(tabFolder.getDisplay(), 5000,
+				() -> !clientArea.equals(tabFolder.getClientArea()));
+		partStack.getChildren().remove(part1);
+
+		assertEquals(0, tabFolder.getItemCount());
+		assertTrue(outerOnboardingComposite.getVisible());
+		assertNotEquals(clientArea, tabFolder.getClientArea());
+		assertEquals(tabFolder.getClientArea(), outerOnboardingComposite.getBounds());
 	}
 
 	/**

@@ -15,12 +15,14 @@ package org.eclipse.ui.tests.multieditor;
 
 import static org.eclipse.ui.PlatformUI.getWorkbench;
 import static org.eclipse.ui.tests.harness.util.UITestUtil.openTestWindow;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.IOException;
 import java.net.URL;
@@ -64,9 +66,9 @@ import org.eclipse.ui.part.MultiEditor;
 import org.eclipse.ui.part.MultiEditorInput;
 import org.eclipse.ui.tests.TestPlugin;
 import org.eclipse.ui.tests.api.MockEditorPart;
-import org.junit.Before;
-import org.junit.Ignore;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 
 /**
  * Test MultiEditor behaviour to highlight some of the broken functionality.
@@ -157,7 +159,7 @@ public class MultiEditorTest {
 	 * editor.
 	 */
 	@Test
-	@Ignore("deactivated during E4 transition")
+	@Disabled("deactivated during E4 transition")
 	public void testOpenTestFile() throws Throwable {
 		final String[] simpleFiles = { TEST01_TXT, TEST03_ETEST };
 
@@ -172,7 +174,7 @@ public class MultiEditorTest {
 		IEditorPart editor = openAndValidateEditor(page, input);
 
 		// did we get a multieditor back?
-		assertTrue(editor instanceof MultiEditor);
+		assertInstanceOf(MultiEditor.class, editor);
 		MultiEditor multiEditor = (MultiEditor) editor;
 
 		chewUpEvents();
@@ -181,9 +183,8 @@ public class MultiEditorTest {
 
 		// check the public API called for opening the TiledEditor
 		// ((TiledEditor) multiEditor).callHistory.printToConsole();
-		assertTrue("The editor open trace was incorrect",
-				((TiledEditor) multiEditor).callHistory
-						.verifyOrder(gEditorOpenTrace));
+		assertTrue(((TiledEditor) multiEditor).callHistory.verifyOrder(gEditorOpenTrace),
+				"The editor open trace was incorrect");
 
 		// swap focus to the last editor, which is the test editor
 		// with the test coolbar contribution
@@ -193,18 +194,16 @@ public class MultiEditorTest {
 		chewUpEvents();
 
 		// ((TiledEditor) multiEditor).callHistory.printToConsole();
-		assertTrue("Editor setFocus trace was incorrect",
-				((TiledEditor) multiEditor).callHistory
-						.verifyOrder(gEditorFocusTrace));
+		assertTrue(((TiledEditor) multiEditor).callHistory.verifyOrder(gEditorFocusTrace),
+				"Editor setFocus trace was incorrect");
 
 		page.closeEditor(multiEditor, false);
 
 		chewUpEvents();
 
 		// ((TiledEditor) multiEditor).callHistory.printToConsole();
-		assertTrue("Editor close trace was incorrect",
-				((TiledEditor) multiEditor).callHistory
-						.verifyOrder(gEditorCloseTrace));
+		assertTrue(((TiledEditor) multiEditor).callHistory.verifyOrder(gEditorCloseTrace),
+				"Editor close trace was incorrect");
 	}
 	@Test
 	public void testDirty() throws Throwable {
@@ -223,7 +222,7 @@ public class MultiEditorTest {
 		IEditorPart editor = openAndValidateEditor(page, input);
 
 		// did we get a multieditor back?
-		assertTrue(editor instanceof MultiEditor);
+		assertInstanceOf(MultiEditor.class, editor);
 		MultiEditor multiEditor = (MultiEditor) editor;
 
 		CTabFolder tabFolder = (CTabFolder) ((WorkbenchPartReference) page
@@ -245,7 +244,7 @@ public class MultiEditorTest {
 		prefs.putBoolean(CTabRendering.SHOW_DIRTY_INDICATOR_ON_TABS, false);
 
 		char firstChar = item.getText().charAt(0);
-		assertFalse(firstChar == '*');
+		assertNotEquals('*', firstChar);
 
 		try {
 			editorA.setDirty(true);
@@ -278,7 +277,7 @@ public class MultiEditorTest {
 	 *             on an error
 	 */
 	@Test
-	@Ignore("deactivated during E4 transition")
+	@Disabled("deactivated during E4 transition")
 	public void testTrackCoolBar() throws Throwable {
 		final String[] simpleFiles = { TEST01_TXT, TEST02_TXT,
 				TEST04_PROPERTIES, BUILD_XML, TEST03_ETEST };
@@ -294,7 +293,7 @@ public class MultiEditorTest {
 		IEditorPart editor = openAndValidateEditor(page, input);
 
 		// did we get a multieditor back?
-		assertTrue(editor instanceof MultiEditor);
+		assertInstanceOf(MultiEditor.class, editor);
 		MultiEditor multiEditor = (MultiEditor) editor;
 
 		chewUpEvents();
@@ -314,7 +313,7 @@ public class MultiEditorTest {
 		chewUpEvents();
 
 		contribution = findMyCoolBar(page);
-		assertNotNull("It should be available now", contribution);
+		assertNotNull(contribution, "It should be available now");
 
 		// our test editor contribution should now be visible and
 		// enabled
@@ -348,7 +347,7 @@ public class MultiEditorTest {
 		IEditorPart editor = openAndValidateEditor(page, input);
 
 		// did we get a multieditor back?
-		assertTrue(editor instanceof MultiEditor);
+		assertInstanceOf(MultiEditor.class, editor);
 		MultiEditor multiEditor = (MultiEditor) editor;
 
 		chewUpEvents();
@@ -366,18 +365,16 @@ public class MultiEditorTest {
 		// find out who is contributing the outline view.
 		IContributedContentsView view = outline.getAdapter(IContributedContentsView.class);
 		IWorkbenchPart part = view.getContributingPart();
-		assertNotNull("The Outline view has not been updated by the editor",
-				part);
-		assertTrue("The Outline view is not talking to an editor",
-				part instanceof IEditorPart);
+		assertNotNull(part, "The Outline view has not been updated by the editor");
+		assertInstanceOf(IEditorPart.class, part, "The Outline view is not talking to an editor");
 
 		IEditorPart outlineEditor = (IEditorPart) part;
 
 		// the active inner editor (the ant editor) should also
 		// be the outline editor contributor ... this works in
 		// 3.0, fails in 3.1
-		assertEquals("The Outline view is not talking to the correct editor",
-				multiEditor.getActiveEditor(), outlineEditor);
+		assertEquals(multiEditor.getActiveEditor(), outlineEditor,
+				"The Outline view is not talking to the correct editor");
 
 		page.closeEditor(editor, false);
 		chewUpEvents();
@@ -410,8 +407,7 @@ public class MultiEditorTest {
 	 */
 	private void validateIconState(IContributionItem contribution,
 			String tooltip, boolean state) {
-		assertTrue("We might not have the contribution or expect it",
-				contribution != null || !state);
+		assertTrue(contribution != null || !state, "We might not have the contribution or expect it");
 		if (contribution == null) {
 			return;
 		}
@@ -420,8 +416,7 @@ public class MultiEditorTest {
 				.getToolBarManager();
 		ToolBar bar = toolBarManager.getControl();
 
-		assertTrue("It's OK for bar to be null if we expect state to be false",
-				bar != null || !state);
+		assertTrue(bar != null || !state, "It's OK for bar to be null if we expect state to be false");
 		if (bar == null) {
 			return;
 		}
@@ -430,12 +425,11 @@ public class MultiEditorTest {
 		for (ToolItem item : items) {
 			// System.err.println("Item: " + items[i].getToolTipText());
 			if (tooltip.equals(item.getToolTipText())) {
-				assertEquals("Invalid icon state for " + tooltip, state,
-						item.getEnabled());
+				assertEquals(state, item.getEnabled(), "Invalid icon state for " + tooltip);
 				return;
 			}
 		}
-		assertFalse("We haven't found our item", state);
+		assertFalse(state, "We haven't found our item");
 	}
 
 	/**
@@ -567,7 +561,7 @@ public class MultiEditorTest {
 	/**
 	 * Close any editors at the beginner of a test, so the test can be clean.
 	 */
-	@Before
+	@BeforeEach
 	public void doSetUp() throws Exception {
 		IWorkbenchPage page = getWorkbench().getActiveWorkbenchWindow()
 				.getActivePage();

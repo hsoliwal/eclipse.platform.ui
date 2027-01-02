@@ -45,6 +45,8 @@ public class Messages extends NLS {
 	public static String errorInvalidImageInput;
 	public static String errorImageNotShown;
 	public static String imageViewerLoading;
+	public static String imageViewerZoomIn;
+	public static String imageViewerZoomOut;
 	public static String imageViewerFit;
 	public static String imageViewerActualSize;
 	public static String preferenceWebBrowserDescription;

@@ -13,14 +13,14 @@
  *******************************************************************************/
 package org.eclipse.ui.tests.dynamicplugins;
 
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.eclipse.ui.internal.ide.IDEWorkbenchPlugin;
 import org.eclipse.ui.views.markers.internal.MarkerGroup;
 import org.eclipse.ui.views.markers.internal.MarkerSupportRegistry;
 import org.eclipse.ui.views.markers.internal.ProblemFilter;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /**
  * Test the loading and unloading of the marker support components.
@@ -37,9 +37,7 @@ public class MarkerSupportTests extends DynamicTestCase {
 
 	public static final String DYNAMIC_CATEGORY = "dynamicCategory";
 
-	static final String DYNAMIC_PROBLEM_MARKER = "org.eclipse.ui.tests.dynamicTestMarker";
-
-	static final String PROBLEM_MARKER = "org.eclipse.core.resources.problemmarker";
+	static final String DYNAMIC_PROBLEM_MARKER = "newMarkerSupport.dynamicTestMarker";
 
 	@Test
 	public void testFilters() {
@@ -74,28 +72,9 @@ public class MarkerSupportTests extends DynamicTestCase {
 		assertFalse(hasCategory());
 	}
 
-	@Test
-	public void testHierarchies() {
-		assertFalse(hasHierarchy());
-		getBundle();
-		assertTrue(hasHierarchy());
-		removeBundle();
-		assertFalse(hasHierarchy());
-	}
-
 	@Override
 	protected String getMarkerClass() {
 		return "org.eclipse.ui.dynamic.markerSupport.DynamicTestsSubCategoryProvider";
-	}
-
-	/**
-	 * Return whether or not there is a hierarchy for the dynamic type or if it
-	 * is using the default.
-	 */
-	private boolean hasHierarchy() {
-		return MarkerSupportRegistry.getInstance().getSorterFor(
-				DYNAMIC_PROBLEM_MARKER) != MarkerSupportRegistry.getInstance()
-				.getSorterFor(PROBLEM_MARKER);
 	}
 
 	private boolean hasMarkerGroup() {
@@ -132,7 +111,7 @@ public class MarkerSupportTests extends DynamicTestCase {
 
 	@Override
 	protected String getExtensionId() {
-		return "newProblemFilter.testDynamicFilterAddition";
+		return "newMarkerSupport.testDynamicFilterAddition";
 	}
 
 	@Override

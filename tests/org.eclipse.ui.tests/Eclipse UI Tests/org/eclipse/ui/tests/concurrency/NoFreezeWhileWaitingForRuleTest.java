@@ -13,8 +13,9 @@
  ******************************************************************************/
 package org.eclipse.ui.tests.concurrency;
 
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -27,9 +28,9 @@ import org.eclipse.core.runtime.ProgressMonitorWrapper;
 import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.ui.tests.concurrency.SyncExecWhileUIThreadWaitsForRuleTest.TestRule;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 /**
  * This test makes sure that a waiting on a rule do not blocks the UI thread, it
@@ -49,7 +50,7 @@ public class NoFreezeWhileWaitingForRuleTest {
 	IProgressMonitor ruleMonitor;
 	private CountDownLatch eventQueueLatch;
 
-	@Before
+	@BeforeEach
 	public void setUp() {
 		rule = new SyncExecWhileUIThreadWaitsForRuleTest.TestRule();
 		ruleMonitor = new ProgressMonitorWrapper(new NullProgressMonitor()) {
@@ -68,7 +69,7 @@ public class NoFreezeWhileWaitingForRuleTest {
 		eventQueueLatch = new CountDownLatch(1);
 	}
 
-	@After
+	@AfterEach
 	public void tearDown() {
 		ruleMonitor.setCanceled(true); // just in case...
 	}
@@ -78,7 +79,7 @@ public class NoFreezeWhileWaitingForRuleTest {
 		// If you want to see the blocking uncomment the following line:
 		// Job.getJobManager().setProgressProvider(null);
 		Display display = Display.getDefault();
-		assertTrue(display.getThread() == Thread.currentThread());
+		assertSame(Thread.currentThread(), display.getThread());
 		try {
 			Job blockingJob = spinRuleBlockingJob();
 			CountDownLatch runnableLatch = spinUIblockingRunnable(display);
@@ -94,7 +95,7 @@ public class NoFreezeWhileWaitingForRuleTest {
 			Thread.currentThread().interrupt();
 			throw e;
 		}
-		assertFalse("Timeout reached, blocking occurred!", ruleMonitor.isCanceled());
+		assertFalse(ruleMonitor.isCanceled(), "Timeout reached, blocking occurred!");
 	}
 
 	private Thread spinUIEventProducer(CountDownLatch runnableLatch, Display display) {
@@ -170,7 +171,7 @@ public class NoFreezeWhileWaitingForRuleTest {
 		};
 		Job job = Job.create("Runs until notified", ruleBlockingRunnable);
 		job.schedule();
-		assertTrue("Job was not started", jobStarted.await(10, TimeUnit.SECONDS));
+		assertTrue(jobStarted.await(10, TimeUnit.SECONDS), "Job was not started");
 		return job;
 	}
 }

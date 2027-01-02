@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2013, 2018 IBM Corporation and others.
+ * Copyright (c) 2013, 2026 IBM Corporation and others.
  *
  * This program and the accompanying materials
  * are made available under the terms of the Eclipse Public License 2.0
@@ -16,7 +16,6 @@ package org.eclipse.e4.ui.workbench.renderers.swt;
 
 import java.util.ArrayList;
 import java.util.List;
-import org.eclipse.core.runtime.Platform;
 import org.eclipse.e4.ui.model.application.ui.MGenericTile;
 import org.eclipse.e4.ui.model.application.ui.MUIElement;
 import org.eclipse.e4.ui.workbench.IPresentationEngine;
@@ -32,6 +31,12 @@ import org.eclipse.swt.widgets.Layout;
 import org.eclipse.swt.widgets.Shell;
 
 public class SashLayout extends Layout {
+	/**
+	 * The width of the sashes between the children in points when no theme sets
+	 * it via the CSS property {@code swt-sash-width}.
+	 */
+	public static final int DEFAULT_SASH_WIDTH = 4;
+
 	// The minimum value (as a percentage) that a sash can be dragged to
 	int minSashPercent = 10;
 
@@ -39,7 +44,7 @@ public class SashLayout extends Layout {
 	int marginRight = 0;
 	int marginTop = 0;
 	int marginBottom = 0;
-	int sashWidth = 4;
+	int sashWidth = DEFAULT_SASH_WIDTH;
 
 	MUIElement root;
 	private Composite host;
@@ -49,6 +54,8 @@ public class SashLayout extends Layout {
 		MGenericTile<?> container;
 		MUIElement left;
 		MUIElement right;
+		// where the mouse grabbed the sash, so that dragging keeps that point under the cursor
+		int grabOffset;
 
 		public SashRect(Rectangle rect, MGenericTile<?> container,
 				MUIElement left, MUIElement right) {
@@ -64,8 +71,6 @@ public class SashLayout extends Layout {
 	boolean draggingSashes = false;
 	List<SashRect> sashesToDrag;
 
-	public boolean layoutUpdateInProgress = false;
-
 	/**
 	 * Remember last cursor set on the sash to prevent repeated setCursor calls.
 	 * Value can be <code>0</code> which means default cursor was set or one of the
@@ -76,6 +81,10 @@ public class SashLayout extends Layout {
 	public SashLayout(final Composite host, MUIElement root) {
 		this.root = root;
 		this.host = host;
+		// keep the width a theme set when replacing the layout, e.g. on unwrapping a sash container
+		if (host.getLayout() instanceof SashLayout previous) {
+			sashWidth = previous.sashWidth;
+		}
 
 		host.addMouseTrackListener(MouseTrackListener.mouseExitAdapter(e -> {
 			host.setCursor(null);
@@ -98,6 +107,9 @@ public class SashLayout extends Layout {
 				}
 
 				sashesToDrag = getSashRects(e.x, e.y);
+				for (SashRect sr : sashesToDrag) {
+					sr.grabOffset = sr.container.isHorizontal() ? e.x - sr.rect.x : e.y - sr.rect.y;
+				}
 				if (sashesToDrag.size() > 0) {
 					draggingSashes = true;
 					host.setCapture(true);
@@ -133,27 +145,35 @@ public class SashLayout extends Layout {
 				lastCursor = newCursor;
 			}
 		} else {
-			try {
-				layoutUpdateInProgress = true;
-				adjustWeights(sashesToDrag, e.x, e.y);
-				// FIXME SWT Win requires a synchronous layout call to update the UI
-				// see https://bugs.eclipse.org/bugs/show_bug.cgi?id=558392
-				// once this is fixed, the requestLayout call should be sufficient
-				if (Platform.getOS().equals(Platform.OS_WIN32)) {
-					try {
-						host.setRedraw(false);
-						host.layout();
-					} finally {
-						host.setRedraw(true);
-					}
-					host.update();
-				} else {
-					host.requestLayout();
-				}
-			} finally {
-				layoutUpdateInProgress = false;
-			}
+			adjustWeights(sashesToDrag, e.x, e.y);
+			host.requestLayout();
 		}
+	}
+
+	/**
+	 * Sets the width of the sashes between the children, which themes set with the
+	 * CSS property {@code swt-sash-width}, and lays the host out again if it
+	 * changed.
+	 *
+	 * @param width the width in points; values below 1 are treated as 1, so that
+	 *              the sashes stay draggable
+	 */
+	public void setSashWidth(int width) {
+		int newWidth = Math.max(1, width);
+		if (newWidth == sashWidth) {
+			return;
+		}
+		sashWidth = newWidth;
+		if (!host.isDisposed()) {
+			host.requestLayout();
+		}
+	}
+
+	/**
+	 * @return the width of the sashes between the children in points
+	 */
+	public int getSashWidth() {
+		return sashWidth;
 	}
 
 	@Override
@@ -196,7 +216,7 @@ public class SashLayout extends Layout {
 			if (sr.container.isHorizontal()) {
 				double left = leftRect.x;
 				double right = rightRect.x + rightRect.width;
-				double pct = (curX - left) / (right - left);
+				double pct = (curX - sr.grabOffset - left) / (right - left - sashWidth);
 				leftWeight = (int) ((totalWeight * pct) + 0.5);
 				if (leftWeight < minSashValue) {
 					leftWeight = minSashValue;
@@ -208,7 +228,7 @@ public class SashLayout extends Layout {
 			} else {
 				double top = leftRect.y;
 				double bottom = rightRect.y + rightRect.height;
-				double pct = (curY - top) / (bottom - top);
+				double pct = (curY - sr.grabOffset - top) / (bottom - top - sashWidth);
 				leftWeight = (int) ((totalWeight * pct) + 0.5);
 				if (leftWeight < minSashValue) {
 					leftWeight = minSashValue;
